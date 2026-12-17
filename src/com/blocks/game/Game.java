@@ -60,6 +60,8 @@ public class Game implements java.io.Serializable {
     /** Pieces already drawn beyond `next`, for modes that preview more than one. */
     public final ArrayList<Integer> ahead = new ArrayList<Integer>();
     public int look;
+    /** Gravity never runs slower than this level. */
+    public int minLevel;
     // what just happened, for the view to animate
     public int events, combo, clearedCount, dropFrom, dropTo;
     public int[] clearedRows = new int[4];
@@ -463,7 +465,10 @@ public class Game implements java.io.Serializable {
             // out of resets: the timer keeps running even if the piece is kicked into the air
             if (touched && lockResets >= MAX_LOCK_RESETS) lock += ms;
             fall += ms;
-            long interval = Math.max(70, (long) (800 * Math.pow(0.84, level - 1)));
+            long interval = Math.max(
+                70,
+                (long) (800 * Math.pow(0.84, Math.max(level, minLevel) - 1))
+            );
             if (freezeMs > 0) interval *= Powerups.FREEZE_SLOWDOWN;
             if (fall >= interval) {
                 fall = 0;

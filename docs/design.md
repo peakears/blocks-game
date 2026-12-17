@@ -41,13 +41,18 @@ Turn down five of his deals in a row and he becomes a secret boss.
 
 ## Bosses
 
-| Boss         | The rule it breaks                                                         |
-| ------------ | -------------------------------------------------------------------------- |
-| The Janitor  | Sweeps your board one column left every 15 seconds                         |
-| The Landlord | Raises the floor every 9 seconds (5.5 when angry). Clear lines to pay rent |
-| The Magician | Hides your next piece, and sometimes lies about it                         |
-| The Referee  | Singles don't count                                                        |
-| Edvard Grieg | Music and gravity speed up, then the board flips                           |
+| Boss         | The rule it breaks                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| The Janitor  | Sweeps your board one column left every 15 seconds                                                  |
+| The Landlord | Turn-based. Clear 2 lines before rent is due or take junk and a strike. 3 strikes: 30s in real time |
+| The Magician | Hides your next piece, and sometimes lies about it                                                  |
+| The Referee  | Singles don't count                                                                                 |
+| Edvard Grieg | Music and gravity speed up, then the board flips                                                    |
+
+Bosses are turn-based by default and show what they are about to do. Real time is the punishment,
+so it can be seen coming and played around. Each boss twists it differently: the Janitor turns the
+lights off (a flashlight around the piece, an outline of the stack, lightning now and then), the
+Referee has a speed-round penalty box, and Grieg flips between the two when the crescendo hits.
 
 ## Between runs
 
