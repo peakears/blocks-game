@@ -471,7 +471,7 @@ class TowerScreen {
             run.news = 0;
         }
         if (playing() && run.boss() && run.mode == Rogue.NOTICE) {
-            int n = (int) ((run.noticeMs + 999) / 1000);
+            int n = (int) ((run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS);
             if (n != lastBeep && n <= 3 && n > 0) fx.sound(Feedback.BEEP);
             lastBeep = n;
         } else lastBeep = 0;
@@ -736,7 +736,7 @@ class TowerScreen {
             c.drawRect(r, p);
             text(c, "EVICTION", w / 2, by + cell * 7.3f, 13 * u, 0xfff87171);
             text(c, "NOTICE", w / 2, by + cell * 9.3f, 13 * u, 0xfff87171);
-            long n = (run.noticeMs + 999) / 1000;
+            long n = (run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS;
             if (n <= 3) text(c, String.valueOf(n), w / 2, by + cell * 12, 16 * u, 0xffffffff);
             text(
                 c,

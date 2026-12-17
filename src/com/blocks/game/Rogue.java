@@ -25,7 +25,9 @@ public class Rogue implements java.io.Serializable {
         STRIKES = 3,
         STUN_PIECES = 5;
     // Three strikes and time unfreezes.
-    static final long NOTICE_MS = 3500,
+    // a beat to read the notice, then 3, 2, 1
+    static final long COUNT_MS = 700,
+        NOTICE_MS = 400 + 3 * COUNT_MS,
         FRENZY_MS = 15000,
         FRENZY_JUNK_MS = 6000;
     static final int FRENZY_LEVEL = 6;
@@ -442,7 +444,7 @@ public class Rogue implements java.io.Serializable {
 
     /** Gives the player a countdown before real time starts again, e.g. after a pause. */
     public void brace() {
-        if (!live()) return;
+        if (!boss() || mode == TURNS) return;
         mode = NOTICE;
         noticeMs = NOTICE_MS;
     }

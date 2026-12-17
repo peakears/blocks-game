@@ -343,6 +343,24 @@ public class RogueTest {
     }
 
     @Test
+    public void pausingLateInTheCountdownStartsItOver() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS - 100);
+        r.brace();
+        assertEquals(Rogue.NOTICE_MS, r.noticeMs);
+        r.tick(500);
+        assertFalse(r.live());
+    }
+
+    @Test
+    public void pausingOutsideAnEvictionStartsNoCountdown() {
+        boss();
+        r.brace();
+        assertEquals(Rogue.TURNS, r.mode);
+    }
+
+    @Test
     public void previewChangesNothing() {
         aim(2);
         int[][] before = Game.copy(r.g.board);
