@@ -47,7 +47,7 @@ npm run format
 - [ ] Escalating combo sounds
 - [x] Game over animation (stack crumbles, score counts up, awards)
 - [x] New high score celebration
-- [ ] Achievements, themes, stats
+- [x] Achievements, unlockable themes, all-time stats
 - [ ] Roguelike mode with perks
 - [x] Party mode with powerups (numbers live in `Powerups.java`)
 - [x] Party mode gags: four-leaf clover, disco, 64-bit mode, Grieg
