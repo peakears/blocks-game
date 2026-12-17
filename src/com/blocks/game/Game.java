@@ -3,7 +3,9 @@ package com.blocks.game;
 import java.util.*;
 
 /** Pure game logic, no Android dependencies. */
-public class Game {
+public class Game implements java.io.Serializable {
+
+    private static final long serialVersionUID = 1;
 
     public static final int W = 10,
         H = 20;

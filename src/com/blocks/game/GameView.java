@@ -173,6 +173,7 @@ public class GameView extends View {
 
     void startLab() {
         lab = new LabScreen(this, fx);
+        lab.resumeSaved();
         home = paused = finished = false;
         ptr = -1;
         setKeepScreenOn(true);
@@ -180,6 +181,7 @@ public class GameView extends View {
 
     void startTower() {
         tower = new TowerScreen(this, fx);
+        tower.resumeSaved();
         home = paused = finished = false;
         ptr = -1;
         setKeepScreenOn(true);
@@ -1474,7 +1476,11 @@ public class GameView extends View {
         int floor = best(TOWER);
         text(
             c,
-            floor == 0 ? "Climb  >" : "Best: floor " + floor + "   Climb  >",
+            prefs.getInt("save_tower_floor", 0) > 0
+                ? "Continue: floor " + prefs.getInt("save_tower_floor", 0) + "   >"
+                : floor == 0
+                  ? "Climb  >"
+                  : "Best: floor " + floor + "   Climb  >",
             x,
             t.top + 41 * u,
             4.6f * u,

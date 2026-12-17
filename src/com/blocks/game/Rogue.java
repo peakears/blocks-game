@@ -3,7 +3,9 @@ package com.blocks.game;
 import java.util.*;
 
 /** Tower mode prototype: run state, scoring, Charms, shop and The Landlord. No Android. */
-public class Rogue {
+public class Rogue implements java.io.Serializable {
+
+    private static final long serialVersionUID = 1;
 
     public static final int PLAY = 0,
         SHOP = 1,
