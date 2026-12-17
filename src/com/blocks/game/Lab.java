@@ -167,7 +167,31 @@ public class Lab {
     }
 
     public int target() {
-        return boss() ? BOSS_HP : TARGET[floor];
+        return boss() ? maxHp() : Math.round(TARGET[floor] * scale);
+    }
+
+    float scale = 1;
+
+    public int maxHp() {
+        return Math.round(BOSS_HP * scale);
+    }
+
+    /** Grieg's mother's gift, taken before floor 1. */
+    public void bless(int choice) {
+        if (choice == 0) {
+            coins += Mother.COINS;
+            return;
+        }
+        Piece i = deck.get(0);
+        i.cells.get(0).socket = BOMB;
+        if (choice == 2) {
+            Piece twin = new Piece();
+            twin.color = i.color;
+            for (Cell c : i.cells) twin.cells.add(new Cell(c.x, c.y, c.socket, nextUid++));
+            deck.add(twin);
+            scale = Mother.RISK;
+        }
+        startFloor();
     }
 
     void startFloor() {
@@ -178,7 +202,7 @@ public class Lab {
         sock = new int[H][W];
         uid = new int[H][W];
         piecesLeft = boss() ? 0 : PIECES[floor];
-        hp = BOSS_HP;
+        hp = maxHp();
         angry = false;
         rentMs = RENT_MS;
         if (!boss()) for (int i = 0; i < RUBBLE[floor]; i++) garbageRow(H - 1 - i, 2);
@@ -398,7 +422,7 @@ public class Lab {
         if (boss()) {
             hp = Math.max(0, hp - gained);
             rentMs += RENT_PER_LINE_MS * res.lines;
-            if (hp <= BOSS_HP / 2 && !angry) {
+            if (hp <= maxHp() / 2 && !angry) {
                 angry = true;
                 rentMs = Math.min(rentMs, ANGRY_RENT_MS);
             }

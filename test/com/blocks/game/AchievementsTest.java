@@ -26,7 +26,7 @@ public class AchievementsTest {
     @Test
     public void everyThemeCanBeUnlocked() {
         java.util.Arrays.fill(total, 1000000);
-        for (int i = 0; i < THEMES.length; i++) if (i != Gold.CHRISTMAS) assertTrue(
+        for (int i = 0; i < THEMES.length; i++) if (!Gold.seasonal(i)) assertTrue(
             unlocked(i, total)
         );
     }

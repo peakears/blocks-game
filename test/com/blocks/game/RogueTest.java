@@ -89,10 +89,47 @@ public class RogueTest {
     }
 
     @Test
-    public void tetrisBeatsFirstTarget() {
+    public void oneTetrisIsNotEnoughForFloorOne() {
         clear(4, 1);
         assertEquals(120, r.score);
+        assertEquals(Rogue.PLAY, r.phase);
+    }
+
+    @Test
+    public void reachingTheTargetOpensTheShop() {
+        r.score = r.target() - 120;
+        clear(4, 1);
         assertEquals(Rogue.SHOP, r.phase);
+    }
+
+    @Test
+    public void targetsAndPiecesGetTighter() {
+        for (int i = 1; i < Rogue.TARGET.length; i++) {
+            assertTrue(Rogue.TARGET[i] > Rogue.TARGET[i - 1]);
+            assertTrue(Rogue.PIECES[i] < Rogue.PIECES[i - 1]);
+        }
+    }
+
+    @Test
+    public void motherGivesCoins() {
+        r.bless(0);
+        assertEquals(15, r.coins);
+    }
+
+    @Test
+    public void motherGivesACommonCharm() {
+        r.bless(1);
+        assertEquals(1, r.charms.size());
+        assertTrue(Rogue.PRICE[r.charms.get(0)] < 8);
+    }
+
+    @Test
+    public void riskyGiftIsRareAndMakesEverythingHarder() {
+        r.bless(2);
+        assertTrue(Rogue.PRICE[r.charms.get(0)] >= 8);
+        assertEquals(188, r.target());
+        boss();
+        assertEquals(18750, r.hp);
     }
 
     @Test
@@ -167,6 +204,7 @@ public class RogueTest {
     @Test
     public void winningOnTheLastPieceCounts() {
         r.piecesLeft = 1;
+        r.score = r.target() - 120;
         clear(4, 1);
         assertEquals(Rogue.SHOP, r.phase);
     }
@@ -232,13 +270,14 @@ public class RogueTest {
 
     @Test
     public void nextFloorResetsTheBoard() {
+        r.score = r.target() - 120;
         clear(4, 1);
         r.g.board[19][0] = 3;
         r.next();
         assertEquals(1, r.floor);
         assertEquals(0, r.score);
         assertEquals(0, r.g.stackHeight());
-        assertEquals(30, r.piecesLeft);
+        assertEquals(28, r.piecesLeft);
     }
 
     @Test

@@ -41,14 +41,26 @@ Turn down five of his deals in a row and he becomes a secret boss.
 
 ## Bosses
 
-| Boss         | The rule it breaks                                         |
-| ------------ | ---------------------------------------------------------- |
-| The Janitor  | Sweeps your board one column left every 15 seconds         |
-| The Landlord | Raises the floor every 20 seconds. Clear lines to pay rent |
-| The Magician | Hides your next piece, and sometimes lies about it         |
-| The Referee  | Singles don't count                                        |
-| Edvard Grieg | Music and gravity speed up, then the board flips           |
+| Boss         | The rule it breaks                                                         |
+| ------------ | -------------------------------------------------------------------------- |
+| The Janitor  | Sweeps your board one column left every 15 seconds                         |
+| The Landlord | Raises the floor every 9 seconds (5.5 when angry). Clear lines to pay rent |
+| The Magician | Hides your next piece, and sometimes lies about it                         |
+| The Referee  | Singles don't count                                                        |
+| Edvard Grieg | Music and gravity speed up, then the board flips                           |
 
 ## Between runs
 
 New Charms and Mods unlock, along with starting bags: The Regular, The Architect, The Degenerate, The Irishman and The Composer. No permanent stat upgrades. A first win unlocks Endless and Hard, and beating Hard unlocks Grieg Mode.
+
+## Tower difficulty targets
+
+For a player who knows the game, the share of runs that should get past each floor:
+
+| Floor 1 | Floor 2 | Floor 3 | The Landlord |
+| ------- | ------- | ------- | ------------ |
+| 80%     | 55%     | 35%     | 20%          |
+
+The numbers in `Rogue.java` were tuned with a bot (two-piece lookahead) to land close to this. Bot
+results are a starting point; playtests decide. When retuning, look for a floor where runs pile up
+and die: that floor is a wall.

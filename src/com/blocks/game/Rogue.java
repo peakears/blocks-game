@@ -11,11 +11,11 @@ public class Rogue {
         LOST = 3;
 
     // Balance knobs, all in one place for playtesting.
-    static final int[] TARGET = { 100, 220, 400 };
-    static final int PIECES = 30;
-    static final int BOSS_HP = 900;
-    static final long RENT_MS = 20000,
-        ANGRY_RENT_MS = 13000,
+    static final int[] TARGET = { 150, 420, 1050 };
+    static final int[] PIECES = { 30, 28, 26 };
+    static final int BOSS_HP = 15000;
+    static final long RENT_MS = 9000,
+        ANGRY_RENT_MS = 5500,
         RENT_PER_LINE_MS = 3000;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
@@ -74,14 +74,33 @@ public class Rogue {
     }
 
     public int target() {
-        return boss() ? BOSS_HP : TARGET[floor];
+        return boss() ? maxHp() : Math.round(TARGET[floor] * scale);
+    }
+
+    float scale = 1;
+
+    public int maxHp() {
+        return Math.round(BOSS_HP * scale);
+    }
+
+    /** Grieg's mother's gift, taken before floor 1. 0: coins, 1: a Charm, 2: a rare Charm, harder. */
+    public void bless(int choice) {
+        if (choice == 0) {
+            coins += Mother.COINS;
+            return;
+        }
+        boolean rare = choice == 2;
+        ArrayList<Integer> pool = new ArrayList<Integer>();
+        for (int i = 0; i < NAME.length; i++) if (PRICE[i] >= 8 == rare && !has(i)) pool.add(i);
+        charms.add(pool.get(rng.nextInt(pool.size())));
+        if (rare) scale = Mother.RISK;
     }
 
     void startFloor() {
         phase = PLAY;
         score = lastPoints = lastMult = 0;
-        piecesLeft = PIECES;
-        hp = BOSS_HP;
+        piecesLeft = boss() ? 0 : PIECES[floor];
+        hp = maxHp();
         angry = false;
         rentMs = RENT_MS;
         g.look = boss() ? 0 : 2;
@@ -151,7 +170,7 @@ public class Rogue {
             if (boss()) {
                 hp = Math.max(0, hp - gained);
                 rentMs += RENT_PER_LINE_MS * n;
-                if (hp <= BOSS_HP / 2 && !angry) {
+                if (hp <= maxHp() / 2 && !angry) {
                     angry = true;
                     rentMs = Math.min(rentMs, ANGRY_RENT_MS);
                 }

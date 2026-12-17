@@ -16,7 +16,7 @@ public class MainActivity extends Activity implements Feedback {
     GameView v;
     SoundPool pool;
     int[] ids = new int[9];
-    MediaPlayer[] players = new MediaPlayer[4];
+    MediaPlayer[] players = new MediaPlayer[8];
     int currentTrack;
     float musicSpeed = 1;
     boolean resumed;
@@ -41,7 +41,16 @@ public class MainActivity extends Activity implements Feedback {
         };
         for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        int[] tracks = { R.raw.music, R.raw.music_irish, R.raw.music_funk, R.raw.music_grieg };
+        int[] tracks = {
+            R.raw.music,
+            R.raw.music_irish,
+            R.raw.music_funk,
+            R.raw.music_grieg,
+            R.raw.music_box,
+            R.raw.music_lofi,
+            R.raw.music_metal,
+            R.raw.music_xmas,
+        };
         for (int i = 0; i < tracks.length; i++) {
             players[i] = MediaPlayer.create(this, tracks[i]);
             if (players[i] != null) {
@@ -72,11 +81,15 @@ public class MainActivity extends Activity implements Feedback {
     }
 
     public void music(int track, boolean playing, float speed) {
+        // the main theme is whichever version is picked in the jukebox
+        int song = prefs.getInt("song", 0);
+        int main = song > 0 && song + 3 < players.length ? song + 3 : KOROBEINIKI;
+        if (track == KOROBEINIKI) track = main;
         if (track != currentTrack) {
             MediaPlayer old = players[currentTrack];
             if (old != null && old.isPlaying()) old.pause();
             // powerup songs always start from the top
-            if (track != KOROBEINIKI && players[track] != null) players[track].seekTo(0);
+            if (track != main && players[track] != null) players[track].seekTo(0);
             currentTrack = track;
             musicSpeed = -1;
         }

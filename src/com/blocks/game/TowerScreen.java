@@ -23,6 +23,8 @@ class TowerScreen {
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
+    boolean mother;
+    final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro;
     int sellArmed = -1,
         ptr = -1,
@@ -43,6 +45,7 @@ class TowerScreen {
     void restart() {
         run = new Rogue(new Random());
         paused = intro = false;
+        mother = true;
         sellArmed = ptr = -1;
         phaseMs = violinMs = 0;
         seenPhase = Rogue.PLAY;
@@ -61,7 +64,7 @@ class TowerScreen {
     }
 
     boolean playing() {
-        return run.phase == Rogue.PLAY && !paused && !intro;
+        return run.phase == Rogue.PLAY && !paused && !intro && !mother;
     }
 
     void layout() {
@@ -142,6 +145,15 @@ class TowerScreen {
         }
         if (hit(menuBtn, x, y)) {
             pause();
+            return;
+        }
+        if (mother) {
+            if (phaseMs > 500) for (int i = 0; i < 3; i++) if (hit(giftCards[i], x, y)) {
+                run.bless(i);
+                mother = false;
+                phaseMs = 0;
+                fx.sound(Feedback.CLEAR);
+            }
             return;
         }
         if (intro) {
@@ -242,8 +254,22 @@ class TowerScreen {
         }
         if (run.phase != seenPhase) {
             seenPhase = run.phase;
+            if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.prefs
+                .edit()
+                .putString(
+                    "last_run",
+                    run.phase == Rogue.WON
+                        ? "won"
+                        : run.boss()
+                          ? "landlord"
+                          : run.floor == 0
+                            ? "floor1"
+                            : "lost"
+                )
+                .apply();
             if (run.phase == Rogue.SHOP) v.earn(Gold.PER_FLOOR);
             if (run.phase == Rogue.WON) {
+                v.earnNotes(Notes.LANDLORD);
                 v.earn(Gold.LANDLORD);
                 v.bumpStat(Achievements.LANDLORDS);
             }
@@ -266,7 +292,7 @@ class TowerScreen {
         int track = Feedback.KOROBEINIKI;
         if (run.boss()) {
             track = Feedback.GRIEG;
-            speed = 1 + .3f * (1 - run.hp / (float) Rogue.BOSS_HP);
+            speed = 1 + .3f * (1 - run.hp / (float) run.maxHp());
         }
         if (run.has(Rogue.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
         // nothing plays once he's beaten
@@ -311,6 +337,7 @@ class TowerScreen {
             c.drawRoundRect(menuBtn, 3 * u, 3 * u, p);
             text(c, "II", menuBtn.centerX(), menuBtn.centerY() + 2 * u, 5.4f * u, 0xffe2e8f0);
         }
+        if (mother && !paused) drawMother(c);
         if (intro && !paused) {
             dim(c, 0xe60b0f19);
             float y = mainBtn.top;
@@ -318,7 +345,7 @@ class TowerScreen {
             text(c, "THE LANDLORD", w / 2, y - 52 * u, 10 * u, 0xfff87171);
             text(c, "\"Sorry to bother you. Is he in?\"", w / 2, y - 35 * u, 4.8f * u, 0xffe2e8f0);
             text(c, "Gravity is on. He raises the floor", w / 2, y - 19 * u, 4 * u, 0xff94a3b8);
-            text(c, "every 20 seconds. Clear lines", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
+            text(c, "every few seconds. Clear lines", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
             text(c, "to pay rent and buy time.", w / 2, y - 7 * u, 4 * u, 0xff94a3b8);
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
@@ -358,7 +385,7 @@ class TowerScreen {
                 5 * u,
                 0xfff87171
             );
-            bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) Rogue.BOSS_HP, 0xffef4444);
+            bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) run.maxHp(), 0xffef4444);
             text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
             long every = run.angry ? Rogue.ANGRY_RENT_MS : Rogue.RENT_MS;
             bar(c, 6 * u, t + 25 * u, w * .76f, 3 * u, run.rentMs / (float) every, 0xfffacc15);
@@ -547,6 +574,39 @@ class TowerScreen {
             run.coins >= run.reroll ? 0xffe2e8f0 : 0xff64748b
         );
         button(c, nextBtn, run.floor == 2 ? "Boss floor" : "Climb", 0xff4338ca, 0xffffffff);
+    }
+
+    void drawMother(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        p.setColor(0xfa0b0f19);
+        r.set(0, t + 16 * u, w, v.getHeight());
+        c.drawRect(r, p);
+        text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
+        text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
+        String say = Mother.line(v.prefs.getString("last_run", ""));
+        int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
+        if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
+        else {
+            text(c, say.substring(0, cut), w / 2, t + 67.5f * u, 4.6f * u, 0xffe2e8f0);
+            text(c, say.substring(cut + 1), w / 2, t + 74 * u, 4.6f * u, 0xffe2e8f0);
+        }
+        int[] fill = { 0xff151c2e, 0xff1e1b4b, 0xff450a0a };
+        for (int i = 0; i < 3; i++) {
+            RectF b = giftCards[i];
+            b.set(6 * u, t + (85 + i * 30) * u, w - 6 * u, t + (111 + i * 30) * u);
+            p.setColor(fill[i]);
+            c.drawRoundRect(b, 5 * u, 5 * u, p);
+            text(c, Mother.TITLE[i], b.centerX(), b.top + 11 * u, 4.6f * u, 0xffffffff);
+            text(
+                c,
+                Mother.TOWER[i],
+                b.centerX(),
+                b.top + 19.5f * u,
+                3.5f * u,
+                i == 2 ? 0xfff87171 : 0xfffacc15
+            );
+        }
     }
 
     void drawEnd(Canvas c) {
