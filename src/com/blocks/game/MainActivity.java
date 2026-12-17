@@ -31,16 +31,11 @@ public class MainActivity extends Activity implements Feedback {
         super.onCreate(b);
         prefs = getSharedPreferences("blocks", 0);
 
-        // effects are UI sounds, not media: on the media stream they can interrupt the player's own music
-        pool = new SoundPool.Builder()
-            .setMaxStreams(4)
-            .setAudioAttributes(
-                new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            .build();
+        // With our music on, effects are game audio on the media volume. With it off the player is
+        // probably listening to something else, and media sounds can pause it, so they go out as
+        // UI sounds instead (which follow the ringer).
+        pool = makePool(android.media.AudioAttributes.USAGE_GAME);
+        quietPool = makePool(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION);
         int[] res = {
             R.raw.rotate,
             R.raw.drop,
@@ -52,7 +47,11 @@ public class MainActivity extends Activity implements Feedback {
             R.raw.fanfare,
             R.raw.jingle,
         };
-        for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
+        quietIds = new int[ids.length];
+        for (int i = 0; i < res.length; i++) {
+            ids[i] = pool.load(this, res[i], 1);
+            quietIds[i] = quietPool.load(this, res[i], 1);
+        }
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         tracks = new int[] {
             R.raw.music,
@@ -85,13 +84,30 @@ public class MainActivity extends Activity implements Feedback {
         setContentView(v);
     }
 
+    SoundPool quietPool;
+    int[] quietIds;
+
+    SoundPool makePool(int usage) {
+        return new SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                new android.media.AudioAttributes.Builder()
+                    .setUsage(usage)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build();
+    }
+
     public void sound(int id) {
         sound(id, 1f);
     }
 
     public void sound(int id, float rate) {
         float vol = volume("sound") / 100f;
-        if (vol > 0) pool.play(ids[id], vol, vol, 1, 0, rate);
+        if (vol <= 0) return;
+        if (volume("music") > 0) pool.play(ids[id], vol, vol, 1, 0, rate);
+        else quietPool.play(quietIds[id], vol, vol, 1, 0, rate);
     }
 
     int volume(String kind) {
@@ -180,6 +196,7 @@ public class MainActivity extends Activity implements Feedback {
         resumed = false;
         for (Loop m : players) if (m != null && m.isPlaying()) m.pause();
         pool.autoPause();
+        quietPool.autoPause();
     }
 
     @Override
@@ -187,6 +204,7 @@ public class MainActivity extends Activity implements Feedback {
         super.onResume();
 
         pool.autoResume();
+        quietPool.autoResume();
         resumed = true;
     }
 
@@ -194,6 +212,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onDestroy() {
         super.onDestroy();
         pool.release();
+        quietPool.release();
         for (Equalizer e : eq) if (e != null) e.release();
         for (int i = 0; i < players.length; i++) {
             if (players[i] != null) players[i].release();
