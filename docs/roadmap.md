@@ -28,7 +28,7 @@
 
 - Art for the tower and its characters
 - Screenshots in the README
-- Emulator smoke test in CI ([#5](https://github.com/peakears/blocks-game/issues/5))
+- Emulator smoke test in CI ([#5](https://github.com/peakears/crescendo-tower/issues/5))
 
 ## Someday
 
