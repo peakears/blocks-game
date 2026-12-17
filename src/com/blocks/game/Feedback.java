@@ -9,10 +9,8 @@ public interface Feedback {
         OVER = 4,
         BEEP = 5,
         GO = 6;
-    int KOROBEINIKI = 0,
-        MOUNTAIN_KING = 1;
     void sound(int id);
     void vibrate(int ms);
     /** Called every frame; speed is a playback rate multiplier. */
-    void music(int track, boolean playing, float speed);
+    void music(boolean playing, float speed);
 }

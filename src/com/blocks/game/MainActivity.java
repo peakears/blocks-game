@@ -16,7 +16,7 @@ public class MainActivity extends Activity implements Feedback {
     GameView v;
     SoundPool pool;
     int[] ids = new int[7];
-    MediaPlayer[] players = new MediaPlayer[2];
+    MediaPlayer player;
     float musicSpeed = 1;
     boolean resumed;
     Vibrator vib;
@@ -38,13 +38,10 @@ public class MainActivity extends Activity implements Feedback {
         };
         for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        int[] tracks = { R.raw.music, R.raw.music_sprint };
-        for (int i = 0; i < tracks.length; i++) {
-            players[i] = MediaPlayer.create(this, tracks[i]);
-            if (players[i] != null) {
-                players[i].setLooping(true);
-                players[i].setVolume(0.55f, 0.55f);
-            }
+        player = MediaPlayer.create(this, R.raw.music);
+        if (player != null) {
+            player.setLooping(true);
+            player.setVolume(0.55f, 0.55f);
         }
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         v = new GameView(this, this);
@@ -68,11 +65,7 @@ public class MainActivity extends Activity implements Feedback {
         if (vib != null && prefs.getBoolean("vibration", true)) vib.vibrate(ms);
     }
 
-    public void music(int track, boolean playing, float speed) {
-        for (int i = 0; i < players.length; i++) {
-            if (i != track && players[i] != null && players[i].isPlaying()) players[i].pause();
-        }
-        MediaPlayer player = players[track];
+    public void music(boolean playing, float speed) {
         if (player == null) return;
         playing = playing && resumed && prefs.getBoolean("music", true);
         if (!playing) {
@@ -101,7 +94,7 @@ public class MainActivity extends Activity implements Feedback {
         super.onPause();
         v.pause();
         resumed = false;
-        for (MediaPlayer m : players) if (m != null && m.isPlaying()) m.pause();
+        music(false, 1);
         pool.autoPause();
     }
 
@@ -116,9 +109,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onDestroy() {
         super.onDestroy();
         pool.release();
-        for (int i = 0; i < players.length; i++) {
-            if (players[i] != null) players[i].release();
-            players[i] = null;
-        }
+        if (player != null) player.release();
+        player = null;
     }
 }
