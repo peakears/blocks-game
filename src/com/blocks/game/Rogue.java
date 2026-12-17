@@ -142,6 +142,16 @@ public class Rogue implements java.io.Serializable {
                 g.board[y] = new int[Game.W];
                 g.power[y] = new int[Game.W];
             }
+            // the stack may have dropped onto the piece: keep it tucked if we can, or else
+            // send it back to the top, which the bomb has just emptied
+            if (!g.fits(g.rot, g.px, g.py)) {
+                if (g.fits(g.rot, g.px, g.py + 2)) g.py += 2;
+                else {
+                    g.rot = 0;
+                    g.px = 3;
+                    g.py = 0;
+                }
+            }
         }
         bag().remove(slot);
         return true;

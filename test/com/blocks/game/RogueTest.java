@@ -305,6 +305,43 @@ public class RogueTest {
         assertEquals(Rogue.FRENZY_JUNK_MS, r.junkMs);
     }
 
+    /** Sets off a bomb with an O piece at (2, py) and one block at (3, blockRow). */
+    void bombWith(int py, int blockRow) {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        g.board[blockRow][3] = 3;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 2;
+        g.py = py;
+        g.events = 0;
+        r.bag().add(Rogue.BOMB);
+        assertTrue(r.usePower(0));
+        assertTrue(g.fits(g.rot, g.px, g.py));
+    }
+
+    @Test
+    public void bombLeavesThePieceAloneIfNothingLandsOnIt() {
+        bombWith(5, 15);
+        assertEquals(5, r.g.py);
+    }
+
+    @Test
+    public void bombMovesATuckedPieceDownWithItsOverhang() {
+        bombWith(10, 8);
+        assertEquals(12, r.g.py);
+        assertEquals(2, r.g.px);
+        r.g.hardDrop();
+        assertEquals("the overhang is still there", 3, r.g.board[10][3]);
+    }
+
+    @Test
+    public void bombSendsThePieceToTheTopIfItCantMoveDown() {
+        bombWith(18, 16);
+        assertEquals(0, r.g.py);
+        assertEquals(3, r.g.px);
+    }
+
     @Test
     public void previewChangesNothing() {
         aim(2);
