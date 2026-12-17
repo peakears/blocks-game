@@ -193,6 +193,39 @@ public class PartyTest {
     }
 
     @Test
+    public void gagsRunForFifteenSeconds() {
+        g.clock = CURSED_NOT_BEFORE_MS;
+        for (int id : new int[] { CLOVER, DISCO, SIXTY_FOUR, GRIEG }) {
+            g.activate(id, 0, 0);
+            assertEquals(id, g.gag);
+            g.tick(GAG_MS);
+            assertEquals(-1, g.gag);
+        }
+    }
+
+    @Test
+    public void youNeverGetIrishDiscoGrieg() {
+        g.clock = CURSED_NOT_BEFORE_MS;
+        g.activate(CLOVER, 0, 0);
+        g.activate(DISCO, 0, 0);
+        g.activate(GRIEG, 0, 0);
+        assertEquals(CLOVER, g.gag);
+        assertEquals(2, g.queued.size());
+    }
+
+    @Test
+    public void noGriegInTheFirstTwoMinutes() {
+        assertFalse(g.allowed(GRIEG));
+    }
+
+    @Test
+    public void noGriegInDanger() {
+        g.clock = CURSED_NOT_BEFORE_MS;
+        g.board[5][0] = 1;
+        assertFalse(g.allowed(GRIEG));
+    }
+
+    @Test
     public void powerupGuaranteedAfterDrySpell() {
         g.sincePower = GUARANTEED_AFTER - 1;
         assertTrue(g.rollPower() >= 0);

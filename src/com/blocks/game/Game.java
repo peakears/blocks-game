@@ -74,7 +74,9 @@ public class Game {
         pieceCell,
         nextPower = -1,
         nextCell;
-    public long clock, freezeMs, butterMs;
+    public long clock, freezeMs, butterMs, gagMs;
+    /** The cosmetic effect that is running (clover, disco, 64-bit, Grieg), or -1. */
+    public int gag = -1;
     int longLeft, sincePower;
     final ArrayList<Integer> queued = new ArrayList<Integer>();
     /** Powerups that went off, and blocks they destroyed ({x, y, color}), for the view. */
@@ -104,7 +106,8 @@ public class Game {
         combo = events = 0;
         power = new int[H][W];
         shield = false;
-        clock = freezeMs = butterMs = nextSnapshot = 0;
+        clock = freezeMs = butterMs = gagMs = nextSnapshot = 0;
+        gag = -1;
         longLeft = sincePower = 0;
         piecePower = nextPower = -1;
         queued.clear();
@@ -157,10 +160,14 @@ public class Game {
             Powerups.CURSED[id] &&
             (clock < Powerups.CURSED_NOT_BEFORE_MS || stackHeight() >= Powerups.DANGER_HEIGHT)
         ) return false;
-        if (Powerups.TIMED[id] && (freezeMs > 0 || butterMs > 0)) return false;
+        if (Powerups.TIMED[id] && timedActive()) return false;
         if (id == Powerups.SECOND_WIND && shield) return false;
         if (id == Powerups.REWIND && clock < Powerups.REWIND_SECONDS * 1000L) return false;
         return true;
+    }
+
+    boolean timedActive() {
+        return freezeMs > 0 || butterMs > 0 || gagMs > 0;
     }
 
     int rollPower() {
@@ -204,7 +211,7 @@ public class Game {
             Powerups.CURSED[id] &&
             (clock < Powerups.CURSED_NOT_BEFORE_MS || stackHeight() >= Powerups.DANGER_HEIGHT)
         ) id = Powerups.BOMB;
-        if (Powerups.TIMED[id] && (freezeMs > 0 || butterMs > 0)) {
+        if (Powerups.TIMED[id] && timedActive()) {
             queued.add(id);
             return;
         }
@@ -230,6 +237,13 @@ public class Game {
                 break;
             case Powerups.BUTTERFINGERS:
                 butterMs = Powerups.BUTTERFINGERS_MS;
+                break;
+            case Powerups.CLOVER:
+            case Powerups.DISCO:
+            case Powerups.SIXTY_FOUR:
+            case Powerups.GRIEG:
+                gag = id;
+                gagMs = Powerups.GAG_MS;
                 break;
             case Powerups.LONG_BOYS:
                 next = 0;
@@ -411,11 +425,9 @@ public class Game {
         if (party) {
             freezeMs = Math.max(0, freezeMs - ms);
             butterMs = Math.max(0, butterMs - ms);
-            if (freezeMs == 0 && butterMs == 0 && !queued.isEmpty()) activate(
-                queued.remove(0),
-                0,
-                0
-            );
+            gagMs = Math.max(0, gagMs - ms);
+            if (gagMs == 0) gag = -1;
+            if (!timedActive() && !queued.isEmpty()) activate(queued.remove(0), 0, 0);
             if (clock >= nextSnapshot) {
                 nextSnapshot = clock + 1000;
                 history.add(new int[][][] { copy(board), copy(power) });

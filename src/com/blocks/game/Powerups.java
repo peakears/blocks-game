@@ -13,11 +13,41 @@ public final class Powerups {
         SECOND_WIND = 5,
         REWIND = 6,
         BUTTERFINGERS = 7;
+    public static final int CLOVER = 8,
+        DISCO = 9,
+        SIXTY_FOUR = 10,
+        GRIEG = 11;
 
     /** Relative odds of each powerup, once a piece has been chosen to carry one. */
-    static final int[] WEIGHT = { 15, 13, 13, 10, 9, 6, 6, 3 };
-    static final boolean[] TIMED = { false, true, false, false, false, false, false, true };
-    static final boolean[] CURSED = { false, false, false, false, false, false, false, true };
+    static final int[] WEIGHT = { 15, 13, 13, 10, 9, 6, 6, 3, 8, 7, 6, 4 };
+    static final boolean[] TIMED = {
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+    };
+    static final boolean[] CURSED = {
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        true,
+    };
 
     static final double CHANCE = 1.0 / 8;
     static final int GUARANTEED_AFTER = 25;
@@ -29,6 +59,7 @@ public final class Powerups {
     static final long BUTTERFINGERS_MS = 10000;
     static final int LONG_BOYS_COUNT = 3;
     static final int REWIND_SECONDS = 10;
+    static final long GAG_MS = 15000;
 
     public static final String[] ICON = {
         "\uD83D\uDCA3",
@@ -39,6 +70,10 @@ public final class Powerups {
         "\uD83D\uDEE1\uFE0F",
         "\u23EA",
         "\uD83E\uDDC8",
+        "\uD83C\uDF40",
+        "\uD83D\uDD7A",
+        "\uD83C\uDFAE",
+        "\uD83C\uDFBB",
     };
     public static final String[] NAME = {
         "BOMB!",
@@ -49,5 +84,9 @@ public final class Powerups {
         "SECOND WIND",
         "REWIND",
         "BUTTERFINGERS",
+        "LUCKY!",
+        "DISCO",
+        "64-BIT MODE",
+        "GRIEG",
     };
 }

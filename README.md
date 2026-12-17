@@ -50,5 +50,5 @@ npm run format
 - [ ] Achievements, themes, stats
 - [ ] Roguelike mode with perks
 - [x] Party mode with powerups (numbers live in `Powerups.java`)
-- [ ] Party mode gags: four-leaf clover, disco, 64-bit mode, Grieg
+- [x] Party mode gags: four-leaf clover, disco, 64-bit mode, Grieg
 - [ ] Experiments: gravity flip, boss fights
