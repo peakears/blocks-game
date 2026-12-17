@@ -11,7 +11,9 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-framework-res libandroid-23-java
+          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-framework-res libandroid-23-java junit4
+      - name: Unit tests
+        run: ./test.sh
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
