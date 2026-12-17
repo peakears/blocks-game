@@ -234,7 +234,11 @@ class TowerScreen {
         }
         if (run.phase != seenPhase) {
             seenPhase = run.phase;
-            if (run.phase == Rogue.WON) v.bumpStat(Achievements.LANDLORDS);
+            if (run.phase == Rogue.SHOP) v.earn(Gold.PER_FLOOR);
+            if (run.phase == Rogue.WON) {
+                v.earn(Gold.LANDLORD);
+                v.bumpStat(Achievements.LANDLORDS);
+            }
             if (run.phase == Rogue.LOST && run.floor == 0) v.bumpStat(
                 Achievements.FLOOR_ONE_DEATHS
             );

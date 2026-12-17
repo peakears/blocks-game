@@ -15,7 +15,7 @@ public class MainActivity extends Activity implements Feedback {
 
     GameView v;
     SoundPool pool;
-    int[] ids = new int[8];
+    int[] ids = new int[9];
     MediaPlayer[] players = new MediaPlayer[4];
     int currentTrack;
     float musicSpeed = 1;
@@ -37,6 +37,7 @@ public class MainActivity extends Activity implements Feedback {
             R.raw.beep,
             R.raw.go,
             R.raw.fanfare,
+            R.raw.jingle,
         };
         for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);

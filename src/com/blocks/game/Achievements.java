@@ -148,6 +148,14 @@ public final class Achievements {
                 0xffb91c1c, 0xffd4a017, 0xff7f1d1d, 0xff9f1239, 0xffef4444, 0xff6b21a8, 0xffc2410c,
             }
         ),
+        new Theme(
+            "Christmas",
+            0x07121f,
+            0x0d1f33,
+            new int[] {
+                0xff15803d, 0xffd4a017, 0xffb91c1c, 0xff22a34a, 0xffe11d48, 0xff1d4ed8, 0xffdc2626,
+            }
+        ),
     };
 
     static boolean unlocked(int theme, int[] stats) {

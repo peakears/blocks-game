@@ -9,7 +9,8 @@ public interface Feedback {
         OVER = 4,
         BEEP = 5,
         GO = 6,
-        FANFARE = 7;
+        FANFARE = 7,
+        JINGLE = 8;
     int KOROBEINIKI = 0,
         IRISH = 1,
         FUNK = 2,
