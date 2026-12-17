@@ -5,5 +5,5 @@ cd "$(dirname "$0")"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 CP=/usr/share/java/junit4.jar:/usr/share/java/hamcrest-core.jar
-javac -cp "$CP" -d "$out" src/com/blocks/game/{Game,Powerups,Awards,Achievements,Rogue,Gold,Lab,Mother,Notes}.java test/com/blocks/game/*.java
-java -cp "$out:$CP" org.junit.runner.JUnitCore com.blocks.game.GameTest com.blocks.game.PartyTest com.blocks.game.AwardsTest com.blocks.game.AchievementsTest com.blocks.game.RogueTest com.blocks.game.GoldTest com.blocks.game.LabTest com.blocks.game.NotesTest
+javac -cp "$CP" -d "$out" src/com/blocks/game/{Game,Powerups,Awards,Achievements,Rogue,Gold,Lab,Mother,Notes,Juice,Wav}.java test/com/blocks/game/*.java
+java -cp "$out:$CP" org.junit.runner.JUnitCore com.blocks.game.GameTest com.blocks.game.PartyTest com.blocks.game.AwardsTest com.blocks.game.AchievementsTest com.blocks.game.RogueTest com.blocks.game.GoldTest com.blocks.game.LabTest com.blocks.game.NotesTest com.blocks.game.JuiceTest com.blocks.game.WavTest

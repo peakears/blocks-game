@@ -68,7 +68,7 @@ public class Rogue {
     public final ArrayList<Integer> charms = new ArrayList<Integer>();
     public final ArrayList<Integer> offers = new ArrayList<Integer>();
     public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
-    public int lastPoints, lastMult;
+    public int lastPoints, lastMult, lastFired, bestMove, bestLines;
     public long rentMs;
     public boolean angry;
     public String lostWhy = "";
@@ -120,6 +120,20 @@ public class Rogue {
 
     public boolean has(int charm) {
         return charms.contains(charm);
+    }
+
+    /** Bitmask of the owned Charms that do something for this clear. */
+    int fired(int lines, int red, boolean bottom) {
+        int f = 0;
+        if (has(PURIST) && lines == 4) f |= 1 << PURIST;
+        if (has(RED_SCARE) && red > 0) f |= 1 << RED_SCARE;
+        if (has(BASEMENT) && bottom) f |= 1 << BASEMENT;
+        if (has(PROCRASTINATOR) && !boss() && piecesLeft <= 5) f |= 1 << PROCRASTINATOR;
+        if (has(DOUBLE_DIP) && lines == 2) f |= 1 << DOUBLE_DIP;
+        if (has(MINIMALIST) && charms.size() < SLOTS) f |= 1 << MINIMALIST;
+        if (has(CHEAPSKATE) && coins >= 5) f |= 1 << CHEAPSKATE;
+        if (has(VIOLIN)) f |= 1 << VIOLIN;
+        return f;
     }
 
     int mult(int lines, int combo, int red) {
@@ -175,7 +189,12 @@ public class Rogue {
             }
             lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1);
             lastMult = mult(n, g.combo, red);
+            lastFired = fired(n, red, bottom);
             int gained = lastPoints * lastMult;
+            if (gained > bestMove) {
+                bestMove = gained;
+                bestLines = n;
+            }
             score += gained;
             if (boss()) {
                 hp = Math.max(0, hp - gained);

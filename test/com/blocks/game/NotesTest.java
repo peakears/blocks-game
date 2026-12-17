@@ -46,8 +46,14 @@ public class NotesTest {
 
     @Test
     public void motherRemembersHowYouDied() {
-        assertEquals("That was quick.", Mother.line("floor1"));
-        assertEquals("I never liked that man.", Mother.line("landlord"));
-        assertTrue(Mother.line("").contains("Edvard"));
+        assertEquals("That was quick.", Mother.line("floor1", 0));
+        assertEquals("I never liked that man.", Mother.line("landlord", 0));
+        assertTrue(Mother.line("", 0).contains("Edvard"));
+    }
+
+    @Test
+    public void motherRecognisesARegular() {
+        assertEquals("You again. Have you eaten?", Mother.line("lost", 10));
+        assertFalse(Mother.line("lost", 9).contains("eaten"));
     }
 }

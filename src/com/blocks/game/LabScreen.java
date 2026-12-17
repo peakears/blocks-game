@@ -316,11 +316,8 @@ class LabScreen {
             track = Feedback.GRIEG;
             speed = 1 + .3f * (1 - run.hp / (float) run.maxHp());
         }
-        fx.music(
-            track,
-            !paused && !intro && (run.phase == Lab.PLAY || run.phase == Lab.REWARD),
-            speed
-        );
+        fx.muffle(paused);
+        fx.music(track, !intro && (run.phase == Lab.PLAY || run.phase == Lab.REWARD), speed);
     }
 
     void text(Canvas c, String s, float x, float y, float size, int color) {
@@ -658,7 +655,7 @@ class LabScreen {
         c.drawRect(r, p);
         text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
         text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
-        String say = Mother.line(v.prefs.getString("last_run", ""));
+        String say = Mother.line(v.prefs.getString("last_run", ""), v.prefs.getInt("runs", 0));
         int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
         if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
         else {

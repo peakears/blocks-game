@@ -111,6 +111,22 @@ public class RogueTest {
     }
 
     @Test
+    public void onlyCharmsThatDidSomethingFire() {
+        r.charms.add(Rogue.PURIST);
+        r.charms.add(Rogue.DOUBLE_DIP);
+        assertEquals(1 << Rogue.DOUBLE_DIP, r.fired(2, 0, false));
+        assertEquals(1 << Rogue.PURIST, r.fired(4, 0, false));
+        assertEquals(0, r.fired(1, 0, false));
+    }
+
+    @Test
+    public void remembersTheBestMove() {
+        clear(4, 1);
+        assertEquals(120, r.bestMove);
+        assertEquals(4, r.bestLines);
+    }
+
+    @Test
     public void motherGivesCoins() {
         r.bless(0);
         assertEquals(15, r.coins);

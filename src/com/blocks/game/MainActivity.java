@@ -4,9 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
-import android.media.PlaybackParams;
 import android.media.SoundPool;
+import android.media.audiofx.Equalizer;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.view.*;
@@ -16,7 +15,10 @@ public class MainActivity extends Activity implements Feedback {
     GameView v;
     SoundPool pool;
     int[] ids = new int[9];
-    MediaPlayer[] players = new MediaPlayer[9];
+    Loop[] players = new Loop[9];
+    int[] tracks;
+    Equalizer[] eq = new Equalizer[9];
+    boolean muffled;
     int currentTrack;
     float musicSpeed = 1;
     boolean resumed;
@@ -41,7 +43,7 @@ public class MainActivity extends Activity implements Feedback {
         };
         for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        int[] tracks = {
+        tracks = new int[] {
             R.raw.music,
             R.raw.music_irish,
             R.raw.music_funk,
@@ -52,13 +54,7 @@ public class MainActivity extends Activity implements Feedback {
             R.raw.music_xmas,
             R.raw.music_home,
         };
-        for (int i = 0; i < tracks.length; i++) {
-            players[i] = MediaPlayer.create(this, tracks[i]);
-            if (players[i] != null) {
-                players[i].setLooping(true);
-                players[i].setVolume(0.55f, 0.55f);
-            }
-        }
+
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         v = new GameView(this, this);
         v.setOnApplyWindowInsetsListener(
@@ -77,6 +73,33 @@ public class MainActivity extends Activity implements Feedback {
         if (prefs.getBoolean("sound", true)) pool.play(ids[id], 1, 1, 1, 0, 1);
     }
 
+    public void sound(int id, float rate) {
+        if (prefs.getBoolean("sound", true)) pool.play(ids[id], 1, 1, 1, 0, rate);
+    }
+
+    public void muffle(boolean on) {
+        muffled = on;
+    }
+
+    void applyMuffle(int track) {
+        float vol = muffled ? 0.25f : 0.55f;
+        players[track].setVolume(vol);
+        try {
+            if (eq[track] == null) {
+                if (!muffled) return;
+                eq[track] = new Equalizer(0, players[track].session());
+                short low = eq[track].getBandLevelRange()[0];
+                for (short b = 0; b < eq[track].getNumberOfBands(); b++) eq[track].setBandLevel(
+                    b,
+                    eq[track].getCenterFreq(b) > 700000 ? low : 0
+                );
+            }
+            eq[track].setEnabled(muffled);
+        } catch (RuntimeException e) {
+            // no equalizer on this device; the volume drop still happens
+        }
+    }
+
     public void vibrate(int ms) {
         if (vib != null && prefs.getBoolean("vibration", true)) vib.vibrate(ms);
     }
@@ -88,26 +111,29 @@ public class MainActivity extends Activity implements Feedback {
             track == HOME ? prefs.getInt("home_song", Notes.CLIMB) : prefs.getInt("song", 0)
         );
         if (track != currentTrack) {
-            MediaPlayer old = players[currentTrack];
+            Loop old = players[currentTrack];
             if (old != null && old.isPlaying()) old.pause();
             // powerup songs always start from the top
-            if (!theme && players[track] != null) players[track].seekTo(0);
+            if (!theme && players[track] != null) players[track].rewind();
             currentTrack = track;
             musicSpeed = -1;
         }
-        MediaPlayer player = players[track];
+        // songs are loaded the first time they're needed
+        if (players[track] == null) players[track] = Loop.create(this, tracks[track]);
+        Loop player = players[track];
         if (player == null) return;
         playing = playing && resumed && prefs.getBoolean("music", true);
         if (!playing) {
             if (player.isPlaying()) player.pause();
             return;
         }
+        applyMuffle(track);
         boolean wasPlaying = player.isPlaying();
         if (!wasPlaying) player.start();
         if (!wasPlaying || Math.abs(speed - musicSpeed) > 0.01f) {
             musicSpeed = speed;
             try {
-                player.setPlaybackParams(new PlaybackParams().setSpeed(speed).setPitch(1));
+                player.setSpeed(speed);
             } catch (RuntimeException e) {
                 // some devices reject speed changes; keep playing at the current speed
             }
@@ -129,7 +155,7 @@ public class MainActivity extends Activity implements Feedback {
         super.onPause();
         v.pause();
         resumed = false;
-        for (MediaPlayer m : players) if (m != null && m.isPlaying()) m.pause();
+        for (Loop m : players) if (m != null && m.isPlaying()) m.pause();
         pool.autoPause();
     }
 
@@ -144,6 +170,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onDestroy() {
         super.onDestroy();
         pool.release();
+        for (Equalizer e : eq) if (e != null) e.release();
         for (int i = 0; i < players.length; i++) {
             if (players[i] != null) players[i].release();
             players[i] = null;
