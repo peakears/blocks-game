@@ -36,7 +36,7 @@ final class Loop {
             AudioFormat.ENCODING_PCM_16BIT
         );
         // room for a quarter second, so speeding the song up doesn't starve it
-        int bytes = Math.max(min * 3, wav.rate / 2);
+        int bytes = Wav.bufferBytes(wav.rate, min);
         track = new AudioTrack(
             AudioManager.STREAM_MUSIC,
             wav.rate,

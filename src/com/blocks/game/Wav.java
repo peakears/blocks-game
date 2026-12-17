@@ -56,6 +56,15 @@ final class Wav {
         }
     }
 
+    /**
+     * Playback buffer size: at least a quarter second, and always a whole number of 16-bit samples
+     * (AudioTrack rejects an odd byte count).
+     */
+    static int bufferBytes(int rate, int min) {
+        int bytes = Math.max(min * 3, rate / 2);
+        return bytes + (bytes & 1);
+    }
+
     void rewind() {
         pos = 0;
     }

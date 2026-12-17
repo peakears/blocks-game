@@ -37,6 +37,15 @@ public class WavTest {
     }
 
     @Test
+    public void everyTrackGetsAnEvenBufferSize() throws IOException {
+        assertEquals(11026, Wav.bufferBytes(22050, 1000));
+        for (String name : TRACKS) {
+            int rate = Wav.read(new FileInputStream("res/raw/" + name + ".wav")).rate;
+            for (int min = 0; min < 5000; min++) assertEquals(0, Wav.bufferBytes(rate, min) % 2);
+        }
+    }
+
+    @Test
     public void rewindGoesBackToTheTop() throws IOException {
         Wav w = Wav.read(new FileInputStream("res/raw/music.wav"));
         short[] a = new short[500],
