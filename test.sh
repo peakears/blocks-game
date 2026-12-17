@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs unit tests for the game logic. Deps: sudo apt install default-jdk junit4
+set -euo pipefail
+cd "$(dirname "$0")"
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+CP=/usr/share/java/junit4.jar:/usr/share/java/hamcrest-core.jar
+javac -cp "$CP" -d "$out" src/com/blocks/game/Game.java test/com/blocks/game/*.java
+java -cp "$out:$CP" org.junit.runner.JUnitCore com.blocks.game.GameTest
