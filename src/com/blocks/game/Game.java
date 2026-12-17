@@ -60,6 +60,8 @@ public class Game implements java.io.Serializable {
     /** Pieces already drawn beyond `next`, for modes that preview more than one. */
     public final ArrayList<Integer> ahead = new ArrayList<Integer>();
     public int look;
+    /** Powerups freed by line clears outside Party mode, waiting for the mode to pick them up. */
+    ArrayList<Integer> collected;
     /** Gravity never runs slower than this level. */
     public int minLevel;
     // what just happened, for the view to animate
@@ -422,6 +424,25 @@ public class Game implements java.io.Serializable {
         if (!over && fits(rot, px, py - 1)) py--;
     }
 
+    /** Turns the falling piece into another type, in place if it fits, else back at the top. */
+    boolean become(int t) {
+        if (over) return false;
+        int old = type;
+        type = t;
+        if (fits(0, px, py)) {
+            rot = 0;
+            return true;
+        }
+        if (fits(0, 3, 0)) {
+            rot = 0;
+            px = 3;
+            py = 0;
+            return true;
+        }
+        type = old;
+        return false;
+    }
+
     public int ghostY() {
         int y = py;
         while (fits(rot, px, y + 1)) y++;
@@ -510,7 +531,11 @@ public class Game implements java.io.Serializable {
         // powerups can clear more lines, which can set off more powerups
         while (!triggered.isEmpty()) {
             int[] t = triggered.remove(0);
-            activate(t[0], t[1], t[2]);
+            if (party) activate(t[0], t[1], t[2]);
+            else {
+                if (collected == null) collected = new ArrayList<Integer>();
+                collected.add(t[0]);
+            }
         }
         spawn();
     }

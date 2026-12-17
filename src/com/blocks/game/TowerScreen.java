@@ -17,6 +17,7 @@ class TowerScreen {
         mainBtn = new RectF(),
         homeBtn = new RectF(),
         quitBtn = new RectF(),
+        swapBtn = new RectF(),
         skipBtn = new RectF(),
         undoBtn = new RectF(),
         abandonBtn = new RectF(),
@@ -24,6 +25,9 @@ class TowerScreen {
         nextBtn = new RectF(),
         assistBtn = new RectF();
     boolean assist;
+    final RectF[] bagSlots = { new RectF(), new RectF(), new RectF() };
+    int armedSlot = -1;
+    long armedMs;
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
@@ -79,6 +83,7 @@ class TowerScreen {
         long f = run.phase;
         f = f * 31 + run.floor;
         f = f * 31 + run.coins;
+        f = f * 31 + run.swaps * 5 + run.bag().size() + run.g.type * 41;
         f = f * 31 + run.mode * 7 + run.strikes;
         f = f * 31 + run.score;
         f = f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
@@ -160,6 +165,13 @@ class TowerScreen {
         float bottom = by + cell * Game.H;
         placeBtn.set(w / 2 - 24 * u, bottom + 4 * u, w / 2 + 24 * u, bottom + 19 * u);
         undoBtn.set(3 * u, placeBtn.top, placeBtn.left - 2 * u, placeBtn.bottom);
+        swapBtn.set(placeBtn.right + 2 * u, placeBtn.top, w - 3 * u, placeBtn.bottom);
+        for (int i = 0; i < 3; i++) {
+            float s = Math.min(15 * u, bx - 3 * u),
+                l = (bx + cell * Game.W + w - s) / 2,
+                y = by + cell * 3 + i * (s + 3 * u);
+            bagSlots[i].set(l, y, l + s, y + s);
+        }
         menuBtn.set(w - 15 * u, top + 2 * u, w - 3 * u, top + 14 * u);
         skipBtn.set(w / 2 - 33 * u, top + 20 * u, w / 2 + 33 * u, top + 32 * u);
         float cy = top + h * .5f;
@@ -242,6 +254,8 @@ class TowerScreen {
                 int[] kit = { Rogue.PURIST, Rogue.DOUBLE_DIP, Rogue.VIOLIN };
                 for (int id : kit) if (!run.has(id) && run.charms.size() < 3) run.charms.add(id);
                 run.startFloor();
+                run.bag().clear();
+                for (int id = 0; id < 3; id++) run.bag().add(id);
                 undoSnap = null;
                 paused = abandonArmed = gift = false;
                 intro = true;
@@ -288,6 +302,32 @@ class TowerScreen {
         }
         Game g = run.g;
         if (run.boss() && run.mode == Rogue.NOTICE) return;
+        if (swapBtn.contains(downX, downY)) {
+            if (swapBtn.contains(x, y) && playing() && run.swap()) fx.sound(Feedback.ROTATE);
+            return;
+        }
+        int slot = slotAt(downX, downY);
+        if (slot >= 0) {
+            if (slot == slotAt(x, y) && playing()) {
+                // first tap says what it is, second tap uses it
+                if (armedSlot != slot) {
+                    armedSlot = slot;
+                    armedMs = 3000;
+                } else {
+                    boolean bomb = run.bag().get(slot) == Rogue.BOMB;
+                    if (run.usePower(slot)) {
+                        fx.sound(bomb ? Feedback.TETRIS : Feedback.CLEAR);
+                        fx.vibrate(bomb ? 120 : 50);
+                        if (bomb) shake = 1;
+                        undoSnap = null;
+                        saveNow();
+                    }
+                    armedSlot = -1;
+                }
+            }
+            return;
+        }
+        armedSlot = -1;
         if (!run.boss() && undoBtn.contains(downX, downY)) {
             if (undoBtn.contains(x, y) && canUndo()) undo();
             return;
@@ -309,6 +349,13 @@ class TowerScreen {
         if (g.pieces != gesturePiece) return;
         if (flick) g.hardDrop();
         else if (axis == 0 && t < 400) g.rotate();
+    }
+
+    int slotAt(float x, float y) {
+        for (int i = 0; i < run.bag().size() && i < 3; i++) if (
+            bagSlots[i].contains(x, y)
+        ) return i;
+        return -1;
     }
 
     void shopTap(float x, float y) {
@@ -367,6 +414,8 @@ class TowerScreen {
         Game g = run.g;
         if (
             g.pieces != gesturePiece ||
+            swapBtn.contains(downX, downY) ||
+            slotAt(downX, downY) >= 0 ||
             (run.boss() && run.mode == Rogue.NOTICE) ||
             (!run.live() && placeBtn.contains(downX, downY)) ||
             (!run.boss() && undoBtn.contains(downX, downY))
@@ -404,6 +453,7 @@ class TowerScreen {
             savedAs = fingerprint();
             saveNow();
         }
+        if (armedSlot >= 0 && (armedMs -= ms) <= 0) armedSlot = -1;
         if (!paused) for (int i = 0; i < flashMs.length; i++) flashMs[i] = Math.max(
             0,
             flashMs[i] - ms
@@ -563,6 +613,49 @@ class TowerScreen {
             color
         );
         if (!paused) hitT = Math.max(0, hitT - dt * .6f);
+    }
+
+    void drawTools(Canvas c) {
+        p.setColor(0xff151c2e);
+        c.drawRoundRect(swapBtn, 5 * u, 5 * u, p);
+        int col = run.swaps > 0 ? 0xffe2e8f0 : 0xff475569;
+        text(c, "Swap", swapBtn.centerX(), swapBtn.centerY() + .2f * u, 4.6f * u, col);
+        for (int i = 0; i < Rogue.MAX_SWAPS; i++) {
+            p.setColor(i < run.swaps ? 0xff818cf8 : 0xff334155);
+            c.drawCircle(
+                swapBtn.centerX() + (i - 1) * 4 * u,
+                swapBtn.centerY() + 4.6f * u,
+                1.2f * u,
+                p
+            );
+        }
+        int n = run.bag().size();
+        if (n == 0 && !run.boss()) return;
+        for (int i = 0; i < 3; i++) {
+            RectF b = bagSlots[i];
+            p.setColor(i == armedSlot ? 0xff4338ca : 0xff151c2e);
+            c.drawRoundRect(b, 3.5f * u, 3.5f * u, p);
+            if (i < n) text(
+                c,
+                Rogue.POWER_ICON[run.bag().get(i)],
+                b.centerX(),
+                b.centerY() + b.height() * .2f,
+                b.height() * .55f,
+                0xffffffff
+            );
+        }
+        if (armedSlot >= 0 && armedSlot < n) {
+            float y = bagSlots[2].bottom + 6 * u;
+            text(
+                c,
+                Rogue.POWER_NAME[run.bag().get(armedSlot)],
+                bagSlots[0].centerX(),
+                y,
+                3.3f * u,
+                0xffffffff
+            );
+            text(c, "tap again", bagSlots[0].centerX(), y + 4.5f * u, 2.9f * u, 0xff94a3b8);
+        }
     }
 
     void announce(String s, int color) {
@@ -832,6 +925,17 @@ class TowerScreen {
                 val == Rogue.GARBAGE ? 0xff64748b : GameView.COL[val - 1]
             );
         }
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) {
+            int pw = g.power[y][x];
+            if (pw > 0 && g.board[y][x] != 0) text(
+                c,
+                Rogue.POWER_ICON[pw - 1],
+                bx + (x + .5f) * cell,
+                by + (y + .78f) * cell,
+                cell * .72f,
+                0xffffffff
+            );
+        }
         if (run.phase == Rogue.PLAY && !g.over) {
             int gy = g.ghostY(),
                 col = GameView.COL[g.type];
@@ -876,6 +980,7 @@ class TowerScreen {
             if (!paused) newsT = Math.max(0, newsT - dt * .6f);
         }
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) drawCharms(c);
+        if (run.phase == Rogue.PLAY && !(run.boss() && run.mode == Rogue.NOTICE)) drawTools(c);
         if (run.phase != Rogue.PLAY) return;
         if (run.boss() && run.mode == Rogue.NOTICE) return;
         if (run.live()) text(

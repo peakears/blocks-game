@@ -95,6 +95,58 @@ public class Rogue implements java.io.Serializable {
     public int totalLines, evictions;
     /** Set when the dev shortcut was used, so the run doesn't count as a best. */
     public boolean skipped;
+    static final int MAX_SWAPS = 3,
+        BAG_SIZE = 3;
+    static final float GEM_CHANCE = .6f;
+    public static final int REROLL_PIECE = 0,
+        BOMB = 1,
+        LONG_BOY = 2;
+    public static final String[] POWER_NAME = { "Reroll", "Bomb", "Long boy" };
+    public static final String[] POWER_ICON = { "\uD83C\uDFB2", "\uD83D\uDCA3", "\uD83D\uDCCF" };
+    public int swaps;
+    private ArrayList<Integer> bag;
+
+    /** Powerups dug out of the boss's junk, ready to use. */
+    public ArrayList<Integer> bag() {
+        if (bag == null) bag = new ArrayList<Integer>();
+        return bag;
+    }
+
+    private boolean canAct() {
+        return phase == PLAY && !g.over && !(boss() && mode == NOTICE);
+    }
+
+    /** Trades the current piece for the next one. */
+    public boolean swap() {
+        if (!canAct() || swaps <= 0) return false;
+        int was = g.type;
+        if (!g.become(g.next)) return false;
+        g.next = was;
+        swaps--;
+        return true;
+    }
+
+    public boolean usePower(int slot) {
+        if (!canAct() || slot < 0 || slot >= bag().size()) return false;
+        int id = bag().get(slot);
+        if (id == REROLL_PIECE) {
+            if (!g.become((g.type + 1 + rng.nextInt(6)) % 7)) return false;
+        } else if (id == LONG_BOY) {
+            if (!g.become(0)) return false;
+        } else {
+            for (int y = Game.H - 1; y >= 2; y--) {
+                g.board[y] = g.board[y - 2];
+                g.power[y] = g.power[y - 2];
+            }
+            for (int y = 0; y < 2; y++) {
+                g.board[y] = new int[Game.W];
+                g.power[y] = new int[Game.W];
+            }
+        }
+        bag().remove(slot);
+        return true;
+    }
+
     public boolean angry, undoUsed;
     public String lostWhy = "";
     private final Random rng;
@@ -162,6 +214,7 @@ public class Rogue implements java.io.Serializable {
     void startFloor() {
         phase = PLAY;
         undoUsed = false;
+        swaps = MAX_SWAPS;
         score = lastPoints = lastMult = 0;
         piecesLeft = boss() ? 0 : PIECES[floor];
         hp = maxHp();
@@ -250,6 +303,10 @@ public class Rogue implements java.io.Serializable {
     /** Call after g has locked a piece, with g.events still set. */
     public void afterLock() {
         if (phase != PLAY || (g.events & Game.LOCK) == 0) return;
+        if (g.collected != null) {
+            for (int id : g.collected) if (bag().size() < BAG_SIZE) bag().add(id);
+            g.collected.clear();
+        }
         if ((g.events & Game.CLEAR) != 0) {
             int n = g.clearedCount,
                 red = 0;
@@ -268,6 +325,10 @@ public class Rogue implements java.io.Serializable {
                 bestLines = n;
             }
             score += gained;
+            if (boss() && Juice.tier(gained, maxHp()) == Juice.INCREDIBLE) swaps = Math.min(
+                MAX_SWAPS,
+                swaps + 1
+            );
             if (boss()) {
                 hp = Math.max(0, hp - gained);
                 if (hp <= maxHp() / 2 && !angry) {
@@ -354,7 +415,9 @@ public class Rogue implements java.io.Serializable {
             return;
         }
         if (--rentIn > 0) return;
-        for (int i = 0; i < rentRows() && phase == PLAY; i++) raiseFloor();
+        for (int i = 0; i < rentRows() && phase == PLAY; i++) raiseFloor(
+            i == 0 && rng.nextFloat() < GEM_CHANCE
+        );
         rentPaid = 0;
         rentIn = rentPieces();
         if (phase != PLAY) return;
@@ -403,7 +466,7 @@ public class Rogue implements java.io.Serializable {
         junkMs -= ms;
         if (junkMs <= 0) {
             junkMs = FRENZY_JUNK_MS;
-            raiseFloor();
+            raiseFloor(true);
         }
     }
 
@@ -417,16 +480,27 @@ public class Rogue implements java.io.Serializable {
     private int counted = -1;
 
     void raiseFloor() {
+        raiseFloor(false);
+    }
+
+    void raiseFloor(boolean gem) {
         for (int v : g.board[0])
             if (v != 0) {
                 g.over = true;
                 lose("The Landlord raised the roof into you");
                 return;
             }
-        for (int y = 0; y < Game.H - 1; y++) g.board[y] = g.board[y + 1];
+        for (int y = 0; y < Game.H - 1; y++) {
+            g.board[y] = g.board[y + 1];
+            g.power[y] = g.power[y + 1];
+        }
+        g.power[Game.H - 1] = new int[Game.W];
         int[] row = new int[Game.W];
         Arrays.fill(row, GARBAGE);
-        row[rng.nextInt(Game.W)] = 0;
+        int hole = rng.nextInt(Game.W);
+        row[hole] = 0;
+        if (gem) g.power[Game.H - 1][(hole + 1 + rng.nextInt(Game.W - 1)) % Game.W] =
+            1 + rng.nextInt(POWER_NAME.length);
         g.board[Game.H - 1] = row;
         while (!g.fits(g.rot, g.px, g.py)) {
             if (g.py == 0) {

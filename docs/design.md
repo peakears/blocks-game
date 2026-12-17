@@ -54,6 +54,8 @@ so it can be seen coming and played around. Each boss twists it differently: the
 lights off (a flashlight around the piece, an outline of the stack, lightning now and then), the
 Referee has a speed-round penalty box, and Grieg flips between the two when the crescendo hits.
 
+Every floor gives you 3 swaps (trade your piece for the next one, and an Incredible hit on a boss gives one back). Some of a boss's junk has a powerup inside: clear it and it goes into a bar that holds three, to use whenever you like.
+
 ## Between runs
 
 New Charms and Mods unlock, along with starting bags: The Regular, The Architect, The Degenerate, The Irishman and The Composer. No permanent stat upgrades. A first win unlocks Endless and Hard, and beating Hard unlocks Grieg Mode.
