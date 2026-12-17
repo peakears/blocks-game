@@ -426,6 +426,7 @@ public class Rogue implements java.io.Serializable {
             mode = NOTICE;
             noticeMs = NOTICE_MS;
             frenzyMs = FRENZY_MS;
+            junkMs = FRENZY_JUNK_MS;
         }
     }
 
@@ -443,7 +444,6 @@ public class Rogue implements java.io.Serializable {
             noticeMs -= ms;
             if (noticeMs <= 0) {
                 mode = FRENZY;
-                junkMs = FRENZY_JUNK_MS;
                 g.minLevel = FRENZY_LEVEL;
                 counted = g.pieces;
             }

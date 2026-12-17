@@ -276,6 +276,35 @@ public class RogueTest {
         assertEquals(Rogue.PLAY, r.phase);
     }
 
+    /** Plays ms of an eviction on a board kept clear, and says whether junk came up. */
+    boolean junkWithin(long ms) {
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 3;
+        r.tick(ms);
+        for (int v : r.g.board[Game.H - 1]) if (v == Rogue.GARBAGE) return true;
+        return false;
+    }
+
+    @Test
+    public void pausingDoesNotResetTheJunkTimer() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        assertFalse(junkWithin(Rogue.FRENZY_JUNK_MS - 1000));
+        r.brace();
+        r.tick(Rogue.NOTICE_MS);
+        assertTrue(junkWithin(1000));
+    }
+
+    @Test
+    public void everyEvictionStartsWithAFullJunkTimer() {
+        boss();
+        r.junkMs = 5;
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        assertEquals(Rogue.FRENZY_JUNK_MS, r.junkMs);
+    }
+
     @Test
     public void previewChangesNothing() {
         aim(2);
