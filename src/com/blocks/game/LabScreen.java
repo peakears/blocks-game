@@ -38,6 +38,7 @@ class LabScreen {
     final RectF[] deckCards = new RectF[Lab.MAX_DECK];
     Lab run;
     String undoSnap;
+    boolean abandonArmed;
     boolean viewing;
     boolean mother;
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
@@ -125,6 +126,7 @@ class LabScreen {
 
     void pause() {
         saveNow();
+        abandonArmed = false;
         if (run.phase == Lab.PLAY || run.phase == Lab.REWARD) paused = true;
         ptr = -1;
     }
@@ -229,6 +231,10 @@ class LabScreen {
                 saveNow();
                 v.goHome();
             } else if (hit(abandonBtn, x, y)) {
+                if (!abandonArmed) {
+                    abandonArmed = true;
+                    return;
+                }
                 v.prefs
                     .edit()
                     .putString(SAVE, "")
@@ -515,7 +521,13 @@ class LabScreen {
             text(c, "Your run is saved", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
             button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
             button(c, quitBtn, "Save and quit", 0xff1e293b, 0xffe2e8f0);
-            button(c, abandonBtn, "Abandon run", 0xff1e293b, 0xfff87171);
+            button(
+                c,
+                abandonBtn,
+                abandonArmed ? "Tap again to quit" : "Abandon run",
+                abandonArmed ? 0xff7f1d1d : 0xff1e293b,
+                abandonArmed ? 0xffffffff : 0xfff87171
+            );
             button(
                 c,
                 assistBtn,

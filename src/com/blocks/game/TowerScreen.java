@@ -139,6 +139,7 @@ class TowerScreen {
 
     void pause() {
         saveNow();
+        abandonArmed = false;
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) paused = true;
         run.brace();
         ptr = -1;
