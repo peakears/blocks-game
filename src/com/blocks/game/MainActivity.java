@@ -31,7 +31,16 @@ public class MainActivity extends Activity implements Feedback {
         super.onCreate(b);
         prefs = getSharedPreferences("blocks", 0);
 
-        pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
+        // effects are UI sounds, not media: on the media stream they can interrupt the player's own music
+        pool = new SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build();
         int[] res = {
             R.raw.rotate,
             R.raw.drop,
@@ -130,6 +139,8 @@ public class MainActivity extends Activity implements Feedback {
             currentTrack = track;
             musicSpeed = -1;
         }
+        // with music off we never open a player at all
+        if (players[track] == null && volume("music") == 0) return;
         // songs are loaded the first time they're needed
         if (players[track] == null) players[track] = Loop.create(this, tracks[track]);
         Loop player = players[track];
