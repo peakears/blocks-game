@@ -1,0 +1,538 @@
+package com.blocks.game;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import java.util.Random;
+
+/** Tower mode prototype. Deliberately plain: no art, no cutscenes. */
+class TowerScreen {
+
+    final GameView v;
+    final Feedback fx;
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final RectF r = new RectF(),
+        placeBtn = new RectF(),
+        menuBtn = new RectF(),
+        mainBtn = new RectF(),
+        homeBtn = new RectF(),
+        rerollBtn = new RectF(),
+        nextBtn = new RectF();
+    final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
+    final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
+    Rogue run;
+    boolean paused, intro;
+    int sellArmed = -1,
+        ptr = -1,
+        axis,
+        gesturePiece;
+    long phaseMs, downTime, violinMs;
+    int seenPhase;
+    float downX, downY, anchorX, anchorY, u, cell, bx, by, popup;
+    String popText = "";
+
+    TowerScreen(GameView v, Feedback fx) {
+        this.v = v;
+        this.fx = fx;
+        restart();
+    }
+
+    void restart() {
+        run = new Rogue(new Random());
+        paused = intro = false;
+        sellArmed = ptr = -1;
+        phaseMs = violinMs = 0;
+        seenPhase = Rogue.PLAY;
+        popup = 0;
+    }
+
+    void pause() {
+        if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) paused = true;
+        ptr = -1;
+    }
+
+    void back() {
+        if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.goHome();
+        else if (paused) paused = false;
+        else pause();
+    }
+
+    boolean playing() {
+        return run.phase == Rogue.PLAY && !paused && !intro;
+    }
+
+    void layout() {
+        float w = v.getWidth(),
+            top = v.padTop,
+            h = v.getHeight() - v.padTop - v.padBottom;
+        u = Math.min(w / 100f, h / 185f);
+        float head = 37 * u,
+            foot = 22 * u;
+        cell = Math.min((h - head - foot) / Game.H, (w * .94f) / Game.W);
+        bx = (w - cell * Game.W) / 2;
+        by = top + head;
+        float bottom = by + cell * Game.H;
+        placeBtn.set(w / 2 - 24 * u, bottom + 4 * u, w / 2 + 24 * u, bottom + 19 * u);
+        menuBtn.set(w - 15 * u, top + 2 * u, w - 3 * u, top + 14 * u);
+        float cy = top + h * .5f;
+        mainBtn.set(w / 2 - 33 * u, cy + 28 * u, w / 2 + 33 * u, cy + 45 * u);
+        homeBtn.set(w / 2 - 33 * u, cy + 50 * u, w / 2 + 33 * u, cy + 67 * u);
+        for (int i = 0; i < 3; i++) {
+            float y = top + (38 + i * 25) * u;
+            offerCards[i].set(6 * u, y, w - 6 * u, y + 22 * u);
+        }
+        for (int i = 0; i < 5; i++) {
+            float y = top + (121 + i * 9.5f) * u;
+            ownedCards[i].set(6 * u, y, w - 6 * u, y + 8.5f * u);
+        }
+        rerollBtn.set(6 * u, top + h - 16 * u, w * .42f, top + h - 2 * u);
+        nextBtn.set(w * .45f, top + h - 16 * u, w - 6 * u, top + h - 2 * u);
+    }
+
+    void touch(MotionEvent e) {
+        layout();
+        int a = e.getActionMasked(),
+            idx = e.getActionIndex();
+        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+            if (ptr >= 0 && a == MotionEvent.ACTION_POINTER_DOWN) return;
+            ptr = e.getPointerId(idx);
+            downX = anchorX = e.getX(idx);
+            downY = anchorY = e.getY(idx);
+            axis = 0;
+            downTime = SystemClock.uptimeMillis();
+            gesturePiece = run.g.pieces;
+        } else if (a == MotionEvent.ACTION_MOVE && ptr >= 0) {
+            int i = e.findPointerIndex(ptr);
+            if (i >= 0 && playing()) drag(e.getX(i), e.getY(i));
+        } else if (a == MotionEvent.ACTION_CANCEL) {
+            ptr = -1;
+        } else if (
+            (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) &&
+            ptr >= 0 &&
+            e.getPointerId(idx) == ptr
+        ) {
+            ptr = -1;
+            release(e.getX(idx), e.getY(idx));
+        }
+    }
+
+    boolean hit(RectF b, float x, float y) {
+        return b.contains(downX, downY) && b.contains(x, y);
+    }
+
+    void release(float x, float y) {
+        if (paused) {
+            if (hit(mainBtn, x, y)) paused = false;
+            else if (hit(homeBtn, x, y)) v.goHome();
+            return;
+        }
+        if (run.phase == Rogue.WON || run.phase == Rogue.LOST) {
+            if (phaseMs < 900) return;
+            if (hit(mainBtn, x, y)) restart();
+            else if (hit(homeBtn, x, y)) v.goHome();
+            return;
+        }
+        if (hit(menuBtn, x, y)) {
+            pause();
+            return;
+        }
+        if (intro) {
+            if (phaseMs > 700 && hit(mainBtn, x, y)) intro = false;
+            return;
+        }
+        if (run.phase == Rogue.SHOP) {
+            if (phaseMs > 500) shopTap(x, y);
+            return;
+        }
+        Game g = run.g;
+        if (!run.boss() && placeBtn.contains(downX, downY)) {
+            if (placeBtn.contains(x, y)) {
+                g.hardDrop();
+                run.afterLock();
+            }
+            return;
+        }
+        long t = SystemClock.uptimeMillis() - downTime;
+        boolean flick =
+            run.boss() && t < 250 && y - downY > 1.5f * cell && y - downY > 2 * Math.abs(x - downX);
+        if (!flick) drag(x, y);
+        if (g.pieces != gesturePiece) return;
+        if (flick) g.hardDrop();
+        else if (axis == 0 && t < 400) g.rotate();
+    }
+
+    void shopTap(float x, float y) {
+        for (int i = 0; i < run.offers.size(); i++) if (hit(offerCards[i], x, y)) {
+            if (run.buy(i)) {
+                fx.sound(Feedback.CLEAR);
+                fx.vibrate(40);
+            }
+            sellArmed = -1;
+            return;
+        }
+        for (int i = 0; i < run.charms.size(); i++) if (hit(ownedCards[i], x, y)) {
+            if (sellArmed == i) {
+                run.sell(i);
+                sellArmed = -1;
+                fx.sound(Feedback.DROP);
+            } else sellArmed = i;
+            return;
+        }
+        sellArmed = -1;
+        if (hit(rerollBtn, x, y)) {
+            if (run.reroll()) fx.sound(Feedback.ROTATE);
+        } else if (hit(nextBtn, x, y)) {
+            run.next();
+            phaseMs = 0;
+            intro = run.boss();
+        }
+    }
+
+    void drag(float x, float y) {
+        Game g = run.g;
+        if (g.pieces != gesturePiece || placeBtn.contains(downX, downY)) return;
+        if (axis == 0) {
+            float dx = Math.abs(x - downX),
+                dy = Math.abs(y - downY);
+            if (Math.max(dx, dy) < cell * .4f) return;
+            axis = dx > dy ? 1 : 2;
+        }
+        if (axis == 1) {
+            float step = cell * .9f;
+            while (Math.abs(x - anchorX) >= step) {
+                int d = x > anchorX ? 1 : -1;
+                g.move(d);
+                anchorX += d * step;
+            }
+        } else if (run.boss()) {
+            if (SystemClock.uptimeMillis() - downTime < 250) return;
+            if (y < anchorY) anchorY = y;
+            while (y - anchorY >= cell) {
+                g.softDrop();
+                anchorY += cell;
+            }
+        }
+    }
+
+    void update(long ms) {
+        phaseMs += ms;
+        if (playing()) run.tick(ms);
+        if (!paused && run.has(Rogue.VIOLIN)) violinMs += ms;
+        int ev = run.g.events;
+        run.g.events = 0;
+        if ((ev & Game.ROTATE) != 0) fx.sound(Feedback.ROTATE);
+        if ((ev & Game.CLEAR) != 0) {
+            boolean big = run.g.clearedCount == 4;
+            fx.sound(big ? Feedback.TETRIS : Feedback.CLEAR);
+            fx.vibrate(big ? 120 : 50);
+            popText =
+                run.lastPoints + " \u00d7 " + run.lastMult + " = " + run.lastPoints * run.lastMult;
+            popup = 1;
+        } else if ((ev & (Game.DROP | Game.LOCK)) != 0) {
+            fx.sound(Feedback.DROP);
+            fx.vibrate(20);
+        }
+        if (run.phase != seenPhase) {
+            seenPhase = run.phase;
+            phaseMs = 0;
+            ptr = -1;
+            if (run.phase == Rogue.LOST) fx.sound(Feedback.OVER);
+            if (run.phase == Rogue.WON) fx.sound(Feedback.FANFARE);
+            int reached =
+                run.floor + (run.phase == Rogue.PLAY ? 1 : run.phase == Rogue.LOST ? 1 : 2);
+            v.towerReached(Math.min(4, reached));
+        }
+        boolean sounding = playing() || (run.phase == Rogue.SHOP && !paused);
+        float speed = 1;
+        int track = Feedback.KOROBEINIKI;
+        if (run.boss()) {
+            track = Feedback.GRIEG;
+            speed = 1 + .3f * (1 - run.hp / (float) Rogue.BOSS_HP);
+        }
+        if (run.has(Rogue.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
+        // nothing plays once he's beaten
+        fx.music(track, sounding && run.phase != Rogue.WON, speed);
+    }
+
+    void text(Canvas c, String s, float x, float y, float size, int color) {
+        v.text(c, s, x, y, size, color);
+    }
+
+    void button(Canvas c, RectF b, String label, int fill, int color) {
+        p.setColor(fill);
+        c.drawRoundRect(b, 5 * u, 5 * u, p);
+        text(c, label, b.centerX(), b.centerY() + 2.1f * u, 5.6f * u, color);
+    }
+
+    void bar(Canvas c, float l, float t, float right, float h, float frac, int color) {
+        p.setColor(0xff1e293b);
+        r.set(l, t, right, t + h);
+        c.drawRoundRect(r, h / 2, h / 2, p);
+        if (frac <= 0) return;
+        p.setColor(color);
+        r.set(l, t, l + (right - l) * Math.min(1, frac), t + h);
+        c.drawRoundRect(r, h / 2, h / 2, p);
+    }
+
+    void block(Canvas c, float x, float y, float size, int color) {
+        float s = size * .06f;
+        p.setColor(color);
+        r.set(x + s, y + s, x + size - s, y + size - s);
+        c.drawRoundRect(r, size * .18f, size * .18f, p);
+    }
+
+    void draw(Canvas c, float dt) {
+        layout();
+        float w = v.getWidth();
+        c.drawColor(run.boss() ? 0xff160b12 : 0xff0b0f19);
+        if (run.phase == Rogue.SHOP) drawShop(c);
+        else drawBoard(c, dt);
+        if (run.phase != Rogue.WON && run.phase != Rogue.LOST) {
+            p.setColor(0xff1e293b);
+            c.drawRoundRect(menuBtn, 3 * u, 3 * u, p);
+            text(c, "II", menuBtn.centerX(), menuBtn.centerY() + 2 * u, 5.4f * u, 0xffe2e8f0);
+        }
+        if (intro && !paused) {
+            dim(c, 0xe60b0f19);
+            float y = mainBtn.top;
+            text(c, "FLOOR 4", w / 2, y - 66 * u, 5 * u, 0xff94a3b8);
+            text(c, "THE LANDLORD", w / 2, y - 52 * u, 10 * u, 0xfff87171);
+            text(c, "\"Sorry to bother you. Is he in?\"", w / 2, y - 35 * u, 4.8f * u, 0xffe2e8f0);
+            text(c, "Gravity is on. He raises the floor", w / 2, y - 19 * u, 4 * u, 0xff94a3b8);
+            text(c, "every 20 seconds. Clear lines", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
+            text(c, "to pay rent and buy time.", w / 2, y - 7 * u, 4 * u, 0xff94a3b8);
+            button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
+        }
+        if (run.phase == Rogue.WON || run.phase == Rogue.LOST) drawEnd(c);
+        if (paused) {
+            dim(c, 0xe60b0f19);
+            text(c, "PAUSED", w / 2, mainBtn.top - 35 * u, 13 * u, 0xffffffff);
+            text(c, "Leaving ends the run", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
+            button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
+            button(c, homeBtn, "Abandon run", 0xff1e293b, 0xfff87171);
+        }
+    }
+
+    void dim(Canvas c, int color) {
+        p.setColor(color);
+        r.set(0, 0, v.getWidth(), v.getHeight());
+        c.drawRect(r, p);
+    }
+
+    void drawBoard(Canvas c, float dt) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        Game g = run.g;
+        if (run.boss()) {
+            text(
+                c,
+                run.angry ? "THE LANDLORD (ANGRY)" : "THE LANDLORD",
+                w * .44f,
+                t + 8 * u,
+                5 * u,
+                0xfff87171
+            );
+            bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) Rogue.BOSS_HP, 0xffef4444);
+            text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
+            long every = run.angry ? Rogue.ANGRY_RENT_MS : Rogue.RENT_MS;
+            bar(c, 6 * u, t + 25 * u, w * .76f, 3 * u, run.rentMs / (float) every, 0xfffacc15);
+            text(
+                c,
+                "rent due in " + (run.rentMs + 999) / 1000 + "s",
+                w * .41f,
+                t + 34 * u,
+                3.5f * u,
+                0xfffacc15
+            );
+        } else {
+            text(
+                c,
+                "FLOOR " + (run.floor + 1) + " OF 4",
+                w * .41f,
+                t + 8 * u,
+                4.4f * u,
+                0xff94a3b8
+            );
+            text(c, run.score + " / " + run.target(), w * .41f, t + 20 * u, 9 * u, 0xffffffff);
+            bar(
+                c,
+                6 * u,
+                t + 24 * u,
+                w * .76f,
+                3 * u,
+                run.score / (float) run.target(),
+                0xff4ade80
+            );
+            text(
+                c,
+                run.piecesLeft + (run.piecesLeft == 1 ? " piece left" : " pieces left"),
+                w * .41f,
+                t + 34 * u,
+                3.8f * u,
+                run.piecesLeft <= 5 ? 0xfff87171 : 0xff94a3b8
+            );
+        }
+        int shown = run.boss() ? 1 : 3;
+        float ns = 2.7f * u;
+        text(c, "NEXT", w - 11 * u, t + 19.5f * u, 3.2f * u, 0xff94a3b8);
+        for (int i = 0; i < shown; i++) {
+            int type = i == 0 ? g.next : g.ahead.get(i - 1);
+            float ox = w - 11 * u - (type < 2 ? 2 : 1.5f) * ns,
+                oy = t + (21 + i * 9f) * u - (type == 0 ? ns : 0);
+            for (int[] q : Game.cells(type, 0))
+                block(c, ox + q[0] * ns, oy + q[1] * ns, ns, GameView.COL[type]);
+        }
+        p.setColor(0xa0111827);
+        r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
+        c.drawRect(r, p);
+        p.setColor(0x30475569);
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) c.drawCircle(
+            bx + (x + .5f) * cell,
+            by + (y + .5f) * cell,
+            cell * .06f,
+            p
+        );
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) {
+            int val = g.board[y][x];
+            if (val != 0) block(
+                c,
+                bx + x * cell,
+                by + y * cell,
+                cell,
+                val == Rogue.GARBAGE ? 0xff64748b : GameView.COL[val - 1]
+            );
+        }
+        if (run.phase == Rogue.PLAY && !g.over) {
+            int gy = g.ghostY(),
+                col = GameView.COL[g.type];
+            // puzzle floors get a strong ghost: it is exactly what Place will do
+            int alpha = run.boss() ? 0x38000000 : 0x70000000;
+            for (int[] q : Game.cells(g.type, g.rot)) {
+                block(
+                    c,
+                    bx + (g.px + q[0]) * cell,
+                    by + (gy + q[1]) * cell,
+                    cell,
+                    (col & 0xffffff) | alpha
+                );
+                block(c, bx + (g.px + q[0]) * cell, by + (g.py + q[1]) * cell, cell, col);
+            }
+        }
+        if (popup > 0) {
+            int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
+            text(c, popText, w / 2, by + cell * (6 + 2 * popup), 9 * u, al | 0xfacc15);
+            if (!paused) popup = Math.max(0, popup - dt * .7f);
+        }
+        if (run.phase != Rogue.PLAY) return;
+        if (run.boss()) text(
+            c,
+            "tap: rotate   drag: move   flick down: drop",
+            w / 2,
+            placeBtn.top + 6 * u,
+            3.6f * u,
+            0xff64748b
+        );
+        else {
+            button(c, placeBtn, "PLACE", 0xff4338ca, 0xffffffff);
+            text(c, "tap", bx + cell, placeBtn.centerY() - u, 3.2f * u, 0xff64748b);
+            text(c, "rotate", bx + cell, placeBtn.centerY() + 3 * u, 3.2f * u, 0xff64748b);
+            text(c, "drag", bx + cell * 9, placeBtn.centerY() - u, 3.2f * u, 0xff64748b);
+            text(c, "move", bx + cell * 9, placeBtn.centerY() + 3 * u, 3.2f * u, 0xff64748b);
+        }
+    }
+
+    void drawShop(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        text(c, "SHOP", w / 2, t + 15 * u, 10 * u, 0xffffffff);
+        String earned = "+" + run.payout + " for the floor";
+        if (run.interest > 0) earned += "   +" + run.interest + " interest";
+        text(c, earned, w / 2, t + 24 * u, 3.8f * u, 0xff94a3b8);
+        text(c, run.coins + " coins", w / 2, t + 34 * u, 6 * u, 0xfffacc15);
+        for (int i = 0; i < run.offers.size(); i++) {
+            int id = run.offers.get(i);
+            RectF b = offerCards[i];
+            boolean can = run.coins >= Rogue.PRICE[id] && run.charms.size() < Rogue.SLOTS;
+            p.setColor(can ? 0xff1e1b4b : 0xff151c2e);
+            c.drawRoundRect(b, 5 * u, 5 * u, p);
+            text(
+                c,
+                Rogue.NAME[id],
+                b.centerX(),
+                b.top + 9 * u,
+                5.6f * u,
+                can ? 0xffffffff : 0xff64748b
+            );
+            text(c, Rogue.DESC[id], b.centerX(), b.top + 15 * u, 3.3f * u, 0xff94a3b8);
+            text(
+                c,
+                Rogue.PRICE[id] + " coins",
+                b.centerX(),
+                b.top + 20 * u,
+                3.3f * u,
+                can ? 0xfffacc15 : 0xff64748b
+            );
+        }
+        text(
+            c,
+            "YOUR CHARMS  " + run.charms.size() + " / 5",
+            w / 2,
+            t + 118 * u,
+            4 * u,
+            0xff94a3b8
+        );
+        for (int i = 0; i < run.charms.size(); i++) {
+            int id = run.charms.get(i);
+            RectF b = ownedCards[i];
+            p.setColor(sellArmed == i ? 0xff450a0a : 0xff151c2e);
+            c.drawRoundRect(b, 3 * u, 3 * u, p);
+            text(
+                c,
+                sellArmed == i
+                    ? "Tap again to sell for " + Rogue.PRICE[id] / 2
+                    : Rogue.NAME[id] + "  \u00b7  " + Rogue.DESC[id],
+                b.centerX(),
+                b.centerY() + 1.2f * u,
+                3.05f * u,
+                sellArmed == i ? 0xfff87171 : 0xffe2e8f0
+            );
+        }
+        button(
+            c,
+            rerollBtn,
+            "Reroll  " + run.reroll,
+            0xff1e293b,
+            run.coins >= run.reroll ? 0xffe2e8f0 : 0xff64748b
+        );
+        button(c, nextBtn, run.floor == 2 ? "Boss floor" : "Climb", 0xff4338ca, 0xffffffff);
+    }
+
+    void drawEnd(Canvas c) {
+        float w = v.getWidth();
+        dim(c, phaseMs < 600 ? 0x80000000 : 0xd90b0f19);
+        if (phaseMs < 600) return;
+        float y = mainBtn.top;
+        if (run.phase == Rogue.WON) {
+            text(c, "THE LANDLORD", w / 2, y - 62 * u, 6 * u, 0xff94a3b8);
+            text(c, "\"...could you ask him", w / 2, y - 45 * u, 5.6f * u, 0xffffffff);
+            text(c, "to turn it down?\"", w / 2, y - 37 * u, 5.6f * u, 0xffffffff);
+            text(c, "You beat the prototype", w / 2, y - 14 * u, 5 * u, 0xff4ade80);
+        } else {
+            text(c, "RUN OVER", w / 2, y - 52 * u, 13 * u, 0xffffffff);
+            text(c, run.lostWhy, w / 2, y - 36 * u, 4.6f * u, 0xfff87171);
+            text(
+                c,
+                run.boss()
+                    ? "He had " + run.hp + " HP left"
+                    : "Floor " + (run.floor + 1) + ":  " + run.score + " / " + run.target(),
+                w / 2,
+                y - 22 * u,
+                5 * u,
+                0xff94a3b8
+            );
+        }
+        if (phaseMs < 900) return;
+        button(c, mainBtn, "Go again", 0xff4338ca, 0xffffffff);
+        button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
+    }
+}

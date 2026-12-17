@@ -1,0 +1,269 @@
+package com.blocks.game;
+
+import static org.junit.Assert.*;
+
+import java.util.Random;
+import org.junit.Before;
+import org.junit.Test;
+
+public class RogueTest {
+
+    Rogue r;
+
+    @Before
+    public void setUp() {
+        r = new Rogue(new Random(1));
+    }
+
+    /** Fills the bottom n rows except the last column, then drops a vertical I into it. */
+    void clear(int n, int color) {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int y = Game.H - 4; y < Game.H; y++) {
+            boolean full = y >= Game.H - n;
+            for (int x = 0; x < Game.W - 1; x++) g.board[y][x] = full || x > 0 ? color : 0;
+        }
+        g.type = 0;
+        g.rot = 1;
+        g.px = Game.W - 3;
+        g.py = 0;
+        g.events = 0;
+        g.hardDrop();
+        r.afterLock();
+    }
+
+    void boss() {
+        r.floor = Rogue.TARGET.length;
+        r.startFloor();
+    }
+
+    @Test
+    public void basePoints() {
+        clear(1, 1);
+        assertEquals(10, r.score);
+    }
+
+    @Test
+    public void tetrisBeatsFirstTarget() {
+        clear(4, 1);
+        assertEquals(120, r.score);
+        assertEquals(Rogue.SHOP, r.phase);
+    }
+
+    @Test
+    public void purist() {
+        r.charms.add(Rogue.PURIST);
+        clear(4, 1);
+        assertEquals(600, r.score);
+    }
+
+    @Test
+    public void doubleDip() {
+        r.charms.add(Rogue.DOUBLE_DIP);
+        clear(2, 1);
+        assertEquals(120, r.score);
+    }
+
+    @Test
+    public void basementTriplesBottomRow() {
+        r.charms.add(Rogue.BASEMENT);
+        clear(1, 1);
+        assertEquals(30, r.score);
+    }
+
+    @Test
+    public void redScareCountsRed() {
+        r.charms.add(Rogue.RED_SCARE);
+        clear(1, Rogue.RED);
+        assertEquals(10 * (1 + 9), r.score);
+    }
+
+    @Test
+    public void procrastinatorOnlyAtTheEnd() {
+        r.charms.add(Rogue.PROCRASTINATOR);
+        assertEquals(1, r.mult(1, 1, 0));
+        r.piecesLeft = 5;
+        assertEquals(11, r.mult(1, 1, 0));
+    }
+
+    @Test
+    public void violinTriples() {
+        r.charms.add(Rogue.VIOLIN);
+        assertEquals(6, r.mult(1, 2, 0));
+    }
+
+    @Test
+    public void minimalistCountsEmptySlots() {
+        r.charms.add(Rogue.MINIMALIST);
+        assertEquals(9, r.mult(1, 1, 0));
+    }
+
+    @Test
+    public void cheapskateIsCapped() {
+        r.charms.add(Rogue.CHEAPSKATE);
+        r.coins = 500;
+        assertEquals(7, r.mult(1, 1, 0));
+    }
+
+    @Test
+    public void comboAddsMult() {
+        assertEquals(3, r.mult(1, 3, 0));
+    }
+
+    @Test
+    public void runningOutOfPiecesEndsTheRun() {
+        r.piecesLeft = 1;
+        r.g.events = 0;
+        r.g.hardDrop();
+        r.afterLock();
+        assertEquals(Rogue.LOST, r.phase);
+    }
+
+    @Test
+    public void winningOnTheLastPieceCounts() {
+        r.piecesLeft = 1;
+        clear(4, 1);
+        assertEquals(Rogue.SHOP, r.phase);
+    }
+
+    @Test
+    public void toppingOutEndsTheRun() {
+        r.g.over = true;
+        r.g.events = Game.LOCK;
+        r.afterLock();
+        assertEquals(Rogue.LOST, r.phase);
+    }
+
+    @Test
+    public void payoutIncludesUnusedPiecesAndInterest() {
+        r.coins = 12;
+        r.winFloor();
+        assertEquals(12 + Rogue.PAYOUT + 10 + 2, r.coins);
+    }
+
+    @Test
+    public void buyingSpendsCoins() {
+        r.coins = 100;
+        r.winFloor();
+        int id = r.offers.get(0),
+            before = r.coins;
+        assertTrue(r.buy(0));
+        assertTrue(r.has(id));
+        assertEquals(before - Rogue.PRICE[id], r.coins);
+    }
+
+    @Test
+    public void cannotBuyWhenBroke() {
+        r.winFloor();
+        r.coins = 0;
+        assertFalse(r.buy(0));
+    }
+
+    @Test
+    public void cannotBuyWithFullSlots() {
+        r.winFloor();
+        r.coins = 100;
+        for (int i = 0; i < 5; i++) r.charms.add(-1);
+        assertFalse(r.buy(0));
+    }
+
+    @Test
+    public void sellingGivesHalfBack() {
+        r.charms.add(Rogue.VIOLIN);
+        r.winFloor();
+        int before = r.coins;
+        assertTrue(r.sell(0));
+        assertEquals(before + 5, r.coins);
+    }
+
+    @Test
+    public void rerollGetsMoreExpensive() {
+        r.winFloor();
+        r.coins = 20;
+        assertTrue(r.reroll());
+        assertTrue(r.reroll());
+        assertEquals(15, r.coins);
+    }
+
+    @Test
+    public void nextFloorResetsTheBoard() {
+        clear(4, 1);
+        r.g.board[19][0] = 3;
+        r.next();
+        assertEquals(1, r.floor);
+        assertEquals(0, r.score);
+        assertEquals(0, r.g.stackHeight());
+        assertEquals(30, r.piecesLeft);
+    }
+
+    @Test
+    public void previewMatchesWhatSpawns() {
+        int a = r.g.next,
+            b = r.g.ahead.get(0),
+            c = r.g.ahead.get(1);
+        for (int expected : new int[] { a, b, c }) {
+            r.g.board = new int[Game.H][Game.W];
+            r.g.hardDrop();
+            assertEquals(expected, r.g.type);
+        }
+    }
+
+    @Test
+    public void puzzleFloorsHaveNoGravity() {
+        int y = r.g.py;
+        r.tick(60000);
+        assertEquals(y, r.g.py);
+    }
+
+    @Test
+    public void bossTakesDamage() {
+        boss();
+        clear(4, 1);
+        assertEquals(Rogue.BOSS_HP - 120, r.hp);
+        assertEquals(Rogue.PLAY, r.phase);
+    }
+
+    @Test
+    public void bossGetsAngryAtHalf() {
+        boss();
+        r.hp = Rogue.BOSS_HP / 2 + 60;
+        clear(4, 1);
+        assertTrue(r.angry);
+    }
+
+    @Test
+    public void bossDies() {
+        boss();
+        r.hp = 100;
+        clear(4, 1);
+        assertEquals(Rogue.WON, r.phase);
+    }
+
+    @Test
+    public void payingRentDelaysTheFloor() {
+        boss();
+        clear(2, 1);
+        assertEquals(Rogue.RENT_MS + 2 * Rogue.RENT_PER_LINE_MS, r.rentMs);
+    }
+
+    @Test
+    public void rentRaisesAGarbageRow() {
+        boss();
+        r.g.py = 5;
+        r.rentMs = 10;
+        r.tick(20);
+        int holes = 0;
+        for (int v : r.g.board[19])
+            if (v == 0) holes++;
+            else assertEquals(Rogue.GARBAGE, v);
+        assertEquals(1, holes);
+    }
+
+    @Test
+    public void raisingIntoTheCeilingEndsTheRun() {
+        boss();
+        r.g.board[0][0] = 1;
+        r.raiseFloor();
+        assertEquals(Rogue.LOST, r.phase);
+    }
+}

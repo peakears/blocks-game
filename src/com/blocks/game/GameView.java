@@ -12,15 +12,19 @@ public class GameView extends View {
     static final int CLASSIC = 0,
         SPRINT = 1,
         BLITZ = 2,
-        PARTY = 3;
-    static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY" };
+        PARTY = 3,
+        TOWER = 4,
+        MODES = 5;
+    static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY", "TOWER" };
+    TowerScreen tower;
     static final String[] DESC = {
         "Survive as long as you can",
         "Clear 40 lines, fast",
         "Top score in 2 minutes",
         "Powerups. Some are traps",
+        "Roguelike prototype",
     };
-    static final String[] KEY = { "best", "best_sprint", "best_blitz", "best_party" };
+    static final String[] KEY = { "best", "best_sprint", "best_blitz", "best_party", "best_tower" };
     static final int SPRINT_LINES = 40;
     static final long BLITZ_MS = 120000;
     static final int[] COL = {
@@ -113,6 +117,15 @@ public class GameView extends View {
 
     void start() {
         if (!home) recordStats(false);
+        if (mode == TOWER) {
+            tower = new TowerScreen(this, fx);
+            home = false;
+            paused = finished = false;
+            ptr = -1;
+            prefs.edit().putInt("mode", mode).apply();
+            setKeepScreenOn(true);
+            return;
+        }
         g.party = mode == PARTY;
         g.reset();
         counted = new int[Achievements.KEY.length];
@@ -153,10 +166,15 @@ public class GameView extends View {
         }
     }
 
+    void towerReached(int floor) {
+        if (floor > best(TOWER)) prefs.edit().putInt(KEY[TOWER], floor).apply();
+    }
+
     void goHome() {
         if (!home) recordStats(false);
         page = HOME;
-        saveBest();
+        if (tower == null) saveBest();
+        tower = null;
         home = true;
         paused = false;
         ptr = -1;
@@ -168,6 +186,10 @@ public class GameView extends View {
     }
 
     public void pause() {
+        if (tower != null) {
+            tower.pause();
+            return;
+        }
         if (!home && !finished) paused = true;
         if (!home) recordStats(false);
         ptr = -1;
@@ -182,6 +204,11 @@ public class GameView extends View {
             return true;
         }
         if (home) return false;
+        if (tower != null) {
+            tower.back();
+            invalidate();
+            return true;
+        }
         if (finished || paused) goHome();
         else pause();
         invalidate();
@@ -244,9 +271,9 @@ public class GameView extends View {
     }
 
     void select(int m) {
-        m = (m + 4) % 4;
+        m = (m + MODES) % MODES;
         if (m != mode) {
-            slide = m == (mode + 1) % 4 ? 1 : -1;
+            slide = m == (mode + 1) % MODES ? 1 : -1;
             mode = m;
             fx.sound(Feedback.ROTATE);
         }
@@ -254,6 +281,10 @@ public class GameView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (tower != null && !home) {
+            tower.touch(e);
+            return true;
+        }
         int a = e.getActionMasked(),
             idx = e.getActionIndex();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
@@ -904,7 +935,8 @@ public class GameView extends View {
         int b = best(mode);
         text(
             c,
-            "Best  " + (b == 0 ? "--" : mode == SPRINT ? time(b) : "" + b),
+            "Best  " +
+                (b == 0 ? "--" : mode == SPRINT ? time(b) : mode == TOWER ? "floor " + b : "" + b),
             x,
             cy,
             6 * u,
@@ -912,9 +944,9 @@ public class GameView extends View {
         );
         text(c, "<", 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
         text(c, ">", w - 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < MODES; i++) {
             p.setColor(i == mode ? 0xffe2e8f0 : 0xff334155);
-            c.drawCircle(w / 2 + (i - 1.5f) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
+            c.drawCircle(w / 2 + (i - (MODES - 1) / 2f) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
         }
         button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
         button(
@@ -949,6 +981,12 @@ public class GameView extends View {
         long ms = Math.min(50, now - last);
         last = now;
         float dt = ms / 1000f;
+        if (tower != null && !home) {
+            tower.update(ms);
+            tower.draw(c, dt);
+            postInvalidateOnAnimation();
+            return;
+        }
         if (!home && !paused && !finished) {
             if (countdown > 0) {
                 long before = countdown;
