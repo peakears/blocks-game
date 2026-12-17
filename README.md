@@ -23,7 +23,7 @@ Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 
 ## In progress
 
-- **Lab**: an experiment where you customize your pieces with bombs, multipliers and extra squares ([#20](https://github.com/peakears/blocks-game/pull/20))
+- **Lab** (hidden dev feature): an experiment where you customize your pieces with bombs, multipliers and extra squares ([#20](https://github.com/peakears/blocks-game/pull/20))
 - **Assist mode**: see what a placement will score before you make it ([#19](https://github.com/peakears/blocks-game/pull/19))
 
 ## How to play
