@@ -1538,14 +1538,15 @@ public class GameView extends View {
             c,
             prefs.getInt("save_tower_floor", 0) > 0
                 ? "Continue: floor " + prefs.getInt("save_tower_floor", 0) + "   >"
-                : floor == 0
-                  ? "Climb  >"
-                  : "Best: floor " + floor + "   Climb  >",
+                : "Climb  >",
             x,
             t.top + 41 * u,
             4.6f * u,
             0xfffacc15
         );
+        String bestRun = prefs.getString("best_run", "");
+        if (bestRun.length() == 0 && floor > 0) bestRun = "Best: floor " + floor;
+        if (bestRun.length() > 0) text(c, bestRun, x, t.top + 46.5f * u, 3 * u, 0xff94a3b8);
         text(c, "QUICK PLAY", w / 2, o + 88 * u, 3.6f * u, 0xff64748b);
         slide *= (float) Math.exp(-14 * dt);
         if (Math.abs(slide) < .002f) slide = 0;

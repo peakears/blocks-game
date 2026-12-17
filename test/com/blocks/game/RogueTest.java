@@ -92,6 +92,32 @@ public class RogueTest {
     }
 
     @Test
+    public void linesAreCountedForTheWholeRun() {
+        clear(2, 1);
+        r.startFloor();
+        clear(3, 1);
+        assertEquals(5, r.totalLines);
+    }
+
+    @Test
+    public void furtherRunsRankHigher() {
+        int nothing = r.rank();
+        r.score = 100;
+        int some = r.rank();
+        assertTrue(some > nothing);
+        r.floor = 1;
+        r.score = 0;
+        assertTrue(r.rank() > some);
+        boss();
+        int fresh = r.rank();
+        r.hp = 1240;
+        assertTrue(r.rank() > fresh);
+        assertEquals("Best: Landlord, 1240 health left", r.describe());
+        r.phase = Rogue.WON;
+        assertEquals(Integer.MAX_VALUE, r.rank());
+    }
+
+    @Test
     public void previewChangesNothing() {
         aim(2);
         int[][] before = Game.copy(r.g.board);
@@ -495,6 +521,7 @@ public class RogueTest {
         assertEquals(Rogue.TURNS, r.mode);
         assertEquals(0, r.strikes);
         assertEquals(Rogue.STUN_PIECES, r.stun);
+        assertEquals(1, r.evictions);
         dud();
         assertEquals(Rogue.STUN_PIECES - 1, r.stun);
         assertEquals(Rogue.RENT_PIECES, r.rentIn);

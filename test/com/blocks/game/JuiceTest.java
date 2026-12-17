@@ -29,6 +29,16 @@ public class JuiceTest {
     }
 
     @Test
+    public void hitsAreGradedAgainstBossHealth() {
+        assertEquals(0, Juice.tier(149, 5000));
+        assertEquals(Juice.GOOD, Juice.tier(150, 5000));
+        assertEquals(Juice.GOOD, Juice.tier(499, 5000));
+        assertEquals(Juice.GREAT, Juice.tier(500, 5000));
+        assertEquals(Juice.GREAT, Juice.tier(1249, 5000));
+        assertEquals(Juice.INCREDIBLE, Juice.tier(1250, 5000));
+    }
+
+    @Test
     public void countingSnapsDownOnReset() {
         assertEquals(0f, Juice.count(500, 0, .016f), 0);
     }

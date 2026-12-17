@@ -21,7 +21,39 @@ public class MainActivity extends Activity implements Feedback {
     boolean muffled;
     int currentTrack;
     float musicSpeed = 1;
-    boolean resumed;
+    boolean resumed, haveFocus;
+    AudioManager audio;
+    final AudioGate gate = new AudioGate();
+    long nextPoll;
+    final AudioManager.OnAudioFocusChangeListener focus =
+        new AudioManager.OnAudioFocusChangeListener() {
+            public void onAudioFocusChange(int change) {
+                if (change == AudioManager.AUDIOFOCUS_GAIN) gate.regained();
+                else if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                    gate.lost(true);
+                    haveFocus = false;
+                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false);
+                // for notification pings Android lowers our volume by itself
+            }
+        };
+
+    /** True if our music may sound right now. Takes audio focus the first time it may. */
+    boolean mayPlayMusic() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now >= nextPoll && !gate.allowed()) {
+            nextPoll = now + 1500;
+            gate.poll(audio.isMusicActive());
+        }
+        if (!gate.allowed()) return false;
+        if (!haveFocus) haveFocus =
+            audio.requestAudioFocus(
+                focus,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN
+            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        return haveFocus;
+    }
+
     Vibrator vib;
     SharedPreferences prefs;
 
@@ -29,6 +61,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("blocks", 0);
+        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
         int[] res = {
             R.raw.rotate,
@@ -132,7 +165,7 @@ public class MainActivity extends Activity implements Feedback {
         if (players[track] == null) players[track] = Loop.create(this, tracks[track]);
         Loop player = players[track];
         if (player == null) return;
-        playing = playing && resumed && volume("music") > 0;
+        playing = playing && resumed && volume("music") > 0 && mayPlayMusic();
         if (!playing) {
             if (player.isPlaying()) player.pause();
             return;
@@ -167,11 +200,14 @@ public class MainActivity extends Activity implements Feedback {
         resumed = false;
         for (Loop m : players) if (m != null && m.isPlaying()) m.pause();
         pool.autoPause();
+        audio.abandonAudioFocus(focus);
+        haveFocus = false;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        gate.opened(audio.isMusicActive());
         pool.autoResume();
         resumed = true;
     }

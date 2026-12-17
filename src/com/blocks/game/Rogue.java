@@ -91,6 +91,10 @@ public class Rogue implements java.io.Serializable {
     public long noticeMs, frenzyMs, junkMs;
     /** What the boss just did, for the screen to announce and clear. */
     public int news;
+    /** For the recap at the end of the run. */
+    public int totalLines, evictions;
+    /** Set when the dev shortcut was used, so the run doesn't count as a best. */
+    public boolean skipped;
     public boolean angry, undoUsed;
     public String lostWhy = "";
     private final Random rng;
@@ -140,6 +144,19 @@ public class Rogue implements java.io.Serializable {
             PIECES[f] +
             " pieces"
         );
+    }
+
+    /** How far this run got, for comparing runs. Bigger is better. */
+    public int rank() {
+        if (phase == WON) return Integer.MAX_VALUE;
+        long done = boss() ? maxHp() - hp : Math.min(score, target());
+        return floor * 100000 + 1 + (int) ((done * 99000) / target());
+    }
+
+    public String describe() {
+        if (phase == WON) return "Best: beat the Landlord";
+        if (boss()) return "Best: Landlord, " + hp + " health left";
+        return "Best: floor " + (floor + 1) + ", " + score + " / " + target();
     }
 
     void startFloor() {
@@ -236,6 +253,7 @@ public class Rogue implements java.io.Serializable {
         if ((g.events & Game.CLEAR) != 0) {
             int n = g.clearedCount,
                 red = 0;
+            totalLines += n;
             boolean bottom = false;
             for (int i = 0; i < n; i++) {
                 if (g.clearedRows[i] == Game.H - 1) bottom = true;
@@ -375,6 +393,7 @@ public class Rogue implements java.io.Serializable {
         if (frenzyMs <= 0) {
             mode = TURNS;
             news |= SURVIVED;
+            evictions++;
             strikes = rentPaid = 0;
             stun = STUN_PIECES;
             rentIn = rentPieces();
