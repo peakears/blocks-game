@@ -22,6 +22,8 @@ public interface Feedback {
     void sound(int id, float rate);
     /** Makes the music sound like it's coming from behind a door. */
     void muffle(boolean on);
+    /** The player asked for the game's music, even if another app was playing. */
+    void claimMusic();
     void vibrate(int ms);
     /** Called every frame; speed is a playback rate multiplier. */
     void music(int track, boolean playing, float speed);

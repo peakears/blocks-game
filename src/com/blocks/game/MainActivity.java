@@ -30,9 +30,9 @@ public class MainActivity extends Activity implements Feedback {
             public void onAudioFocusChange(int change) {
                 if (change == AudioManager.AUDIOFOCUS_GAIN) gate.regained();
                 else if (change == AudioManager.AUDIOFOCUS_LOSS) {
-                    gate.lost(true);
+                    gate.lost(true, android.os.SystemClock.uptimeMillis());
                     haveFocus = false;
-                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false);
+                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false, 0);
                 // for notification pings Android lowers our volume by itself
             }
         };
@@ -42,7 +42,7 @@ public class MainActivity extends Activity implements Feedback {
         long now = android.os.SystemClock.uptimeMillis();
         if (now >= nextPoll && !gate.allowed()) {
             nextPoll = now + 1500;
-            gate.poll(audio.isMusicActive());
+            gate.poll(audio.isMusicActive(), now);
         }
         if (!gate.allowed()) return false;
         if (!haveFocus) haveFocus =
@@ -118,6 +118,10 @@ public class MainActivity extends Activity implements Feedback {
 
     int volume(String kind) {
         return prefs.getInt(kind + "_vol", prefs.getBoolean(kind, true) ? 100 : 0);
+    }
+
+    public void claimMusic() {
+        gate.claimed();
     }
 
     public void muffle(boolean on) {
@@ -207,7 +211,7 @@ public class MainActivity extends Activity implements Feedback {
     @Override
     protected void onResume() {
         super.onResume();
-        gate.opened(audio.isMusicActive());
+        gate.opened(audio.isMusicActive(), android.os.SystemClock.uptimeMillis());
         pool.autoResume();
         resumed = true;
     }

@@ -118,6 +118,108 @@ public class RogueTest {
     }
 
     @Test
+    public void swappingTradesWithTheNextPiece() {
+        r.g.type = 3;
+        r.g.next = 5;
+        assertTrue(r.swap());
+        assertEquals(5, r.g.type);
+        assertEquals(3, r.g.next);
+        assertEquals(2, r.swaps);
+    }
+
+    @Test
+    public void threeSwapsAFloor() {
+        for (int i = 0; i < 3; i++) assertTrue(r.swap());
+        assertFalse(r.swap());
+        r.startFloor();
+        assertEquals(3, r.swaps);
+    }
+
+    @Test
+    public void anIncredibleHitGivesASwapBack() {
+        boss();
+        r.swaps = 1;
+        r.charms.add(Rogue.VIOLIN);
+        r.charms.add(Rogue.PURIST);
+        r.charms.add(Rogue.MINIMALIST);
+        clear(4, 1);
+        assertEquals(2, r.swaps);
+    }
+
+    @Test
+    public void clearingJunkWithAPowerupInItFillsTheBag() {
+        boss();
+        aim(1);
+        r.g.power[Game.H - 1][2] = Rogue.BOMB + 1;
+        r.g.hardDrop();
+        r.afterLock();
+        assertEquals(1, r.bag().size());
+        assertEquals(Rogue.BOMB, (int) r.bag().get(0));
+    }
+
+    @Test
+    public void theBagHoldsThree() {
+        boss();
+        for (int i = 0; i < 3; i++) r.bag().add(Rogue.LONG_BOY);
+        aim(1);
+        r.g.power[Game.H - 1][2] = Rogue.BOMB + 1;
+        r.g.hardDrop();
+        r.afterLock();
+        assertEquals(3, r.bag().size());
+        assertFalse(r.bag().contains(Rogue.BOMB));
+    }
+
+    @Test
+    public void junkPowerupsRiseWithTheJunk() {
+        boss();
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 5;
+        r.raiseFloor(true);
+        int[] gem = r.g.power[Game.H - 1].clone();
+        r.raiseFloor();
+        assertArrayEquals(gem, r.g.power[Game.H - 2]);
+        for (int v : r.g.power[Game.H - 1]) assertEquals(0, v);
+    }
+
+    @Test
+    public void rerollChangesThePiece() {
+        r.bag().add(Rogue.REROLL_PIECE);
+        int was = r.g.type;
+        assertTrue(r.usePower(0));
+        assertNotEquals(was, r.g.type);
+        assertTrue(r.bag().isEmpty());
+    }
+
+    @Test
+    public void longBoyIsAnIPiece() {
+        r.bag().add(Rogue.LONG_BOY);
+        r.g.type = 4;
+        assertTrue(r.usePower(0));
+        assertEquals(0, r.g.type);
+    }
+
+    @Test
+    public void bombRemovesTheBottomTwoRows() {
+        r.bag().add(Rogue.BOMB);
+        r.g.board = new int[Game.H][Game.W];
+        r.g.board[19][0] = 1;
+        r.g.board[18][0] = 1;
+        r.g.board[17][0] = 3;
+        assertTrue(r.usePower(0));
+        assertEquals(3, r.g.board[19][0]);
+        assertEquals(0, r.g.board[18][0]);
+    }
+
+    @Test
+    public void nothingWorksDuringTheCountdown() {
+        boss();
+        strikeOut();
+        r.bag().add(Rogue.BOMB);
+        assertFalse(r.swap());
+        assertFalse(r.usePower(0));
+    }
+
+    @Test
     public void previewChangesNothing() {
         aim(2);
         int[][] before = Game.copy(r.g.board);

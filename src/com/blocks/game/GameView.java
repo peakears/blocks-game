@@ -528,6 +528,7 @@ public class GameView extends View {
                 .putInt(i < 5 ? "music_vol" : "sound_vol", level)
                 .apply();
             if (i >= 5) fx.sound(Feedback.CLEAR);
+            else if (level > 0) fx.claimMusic();
             return;
         }
         if (y > padTop + 146 * u || y < padTop + 40 * u) volumeOpen = false;
