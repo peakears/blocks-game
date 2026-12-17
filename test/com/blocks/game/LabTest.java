@@ -14,7 +14,7 @@ public class LabTest {
 
     @Before
     public void setUp() {
-        l = new Lab(new Random(3));
+        l = new Lab(new Rng(3));
         i = l.deck.get(0);
     }
 

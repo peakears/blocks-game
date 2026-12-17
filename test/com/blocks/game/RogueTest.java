@@ -12,7 +12,7 @@ public class RogueTest {
 
     @Before
     public void setUp() {
-        r = new Rogue(new Random(1));
+        r = new Rogue(new Rng(1));
     }
 
     /** Fills the bottom n rows except the last column, then drops a vertical I into it. */
@@ -54,7 +54,7 @@ public class RogueTest {
     @Test
     public void previewMatchesWhatPlacingScores() {
         for (int n = 1; n <= 4; n++) {
-            r = new Rogue(new Random(1));
+            r = new Rogue(new Rng(1));
             r.charms.add(Rogue.RED_SCARE);
             r.charms.add(Rogue.BASEMENT);
             r.charms.add(Rogue.PURIST);
@@ -249,7 +249,7 @@ public class RogueTest {
     public void aDropIsOnlyCountedOnce() {
         clear(1, 1);
         int perClear = r.score;
-        r = new Rogue(new Random(1));
+        r = new Rogue(new Rng(1));
         aim(1);
         r.drop();
         r.afterLockKeepingEvents();

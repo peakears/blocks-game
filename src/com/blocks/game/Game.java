@@ -3,9 +3,7 @@ package com.blocks.game;
 import java.util.*;
 
 /** Pure game logic, no Android dependencies. */
-public class Game implements java.io.Serializable {
-
-    private static final long serialVersionUID = 1;
+public class Game {
 
     public static final int W = 10,
         H = 20;
@@ -99,7 +97,7 @@ public class Game implements java.io.Serializable {
     private final ArrayList<int[]> triggered = new ArrayList<int[]>();
     private long nextSnapshot;
     private final ArrayList<Integer> bag = new ArrayList<Integer>();
-    private final Random rng = new Random();
+    private final Rng rng = new Rng(new Random().nextLong());
     private long fall, lock;
     // Moves and rotations can restart the lock delay only this many times per row reached.
     static final int MAX_LOCK_RESETS = 15;
@@ -108,6 +106,91 @@ public class Game implements java.io.Serializable {
 
     public Game() {
         reset();
+    }
+
+    /** The parts of a game that a saved Tower run needs. Party mode isn't saved. */
+    void write(Map<String, Object> m) {
+        m.put("board", Save.Read.board(board));
+        List<Object> gems = new ArrayList<Object>();
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (power[y][x] != 0) {
+            Map<String, Object> gem = new LinkedHashMap<String, Object>();
+            gem.put("x", x);
+            gem.put("y", y);
+            gem.put("powerup", Rogue.POWER_ID[power[y][x] - 1]);
+            gems.add(gem);
+        }
+        m.put("gems", gems);
+        Map<String, Object> p = new LinkedHashMap<String, Object>();
+        p.put("type", letter(type));
+        p.put("x", px);
+        p.put("y", py);
+        p.put("rotation", rot);
+        m.put("piece", p);
+        m.put("next", letter(next));
+        m.put("ahead", letters(ahead));
+        m.put("bag", letters(bag));
+        m.put("pieceRng", rng.state());
+        m.put("piecesSpawned", pieces);
+        m.put("combo", combo);
+        m.put("gameScore", score);
+        m.put("gameLines", lines);
+        m.put("level", level);
+        m.put("minLevel", minLevel);
+        m.put("look", look);
+        m.put("over", over);
+    }
+
+    void read(Map<String, Object> m) {
+        board = Save.Read.board(m, "board", H, W);
+        power = new int[H][W];
+        for (Object o : Save.Read.list(m, "gems")) {
+            Map<String, Object> gem = Save.Read.map(o);
+            int id = Arrays.asList(Rogue.POWER_ID).indexOf(gem.get("powerup"));
+            // a powerup that no longer exists just becomes an ordinary block
+            if (id >= 0) power[Save.Read.num(gem, "y", 0)][Save.Read.num(gem, "x", 0)] = id + 1;
+        }
+        Map<String, Object> p = Save.Read.map(m.get("piece"));
+        type = type(p.get("type"));
+        px = Save.Read.num(p, "x", 3);
+        py = Save.Read.num(p, "y", 0);
+        rot = Save.Read.num(p, "rotation", 0) & 3;
+        next = type(m.get("next"));
+        ahead.clear();
+        for (Object o : Save.Read.list(m, "ahead")) ahead.add(type(o));
+        bag.clear();
+        for (Object o : Save.Read.list(m, "bag")) bag.add(type(o));
+        rng.restore(Save.Read.big(m, "pieceRng", rng.state()));
+        pieces = Save.Read.num(m, "piecesSpawned", 1);
+        combo = Save.Read.num(m, "combo", 0);
+        score = Save.Read.num(m, "gameScore", 0);
+        lines = Save.Read.num(m, "gameLines", 0);
+        level = Save.Read.num(m, "level", 1);
+        minLevel = Save.Read.num(m, "minLevel", 0);
+        look = Save.Read.num(m, "look", 0);
+        over = Save.Read.bool(m, "over", false);
+        events = 0;
+        while (ahead.size() < look) ahead.add(draw());
+        if (!over && !fits(rot, px, py)) throw new IllegalArgumentException("piece doesn't fit");
+    }
+
+    private static final String LETTERS = "IOTSZJL";
+
+    private static String letter(int t) {
+        return LETTERS.substring(t, t + 1);
+    }
+
+    private static List<String> letters(List<Integer> types) {
+        List<String> out = new ArrayList<String>();
+        for (int t : types) out.add(letter(t));
+        return out;
+    }
+
+    private static int type(Object letter) {
+        int t = LETTERS.indexOf((String) letter);
+        if (t < 0 || ((String) letter).length() != 1) throw new IllegalArgumentException(
+            "unknown piece " + letter
+        );
+        return t;
     }
 
     public void reset() {

@@ -63,19 +63,38 @@ class TowerScreen {
     TowerScreen(GameView v, Feedback fx) {
         this.v = v;
         this.fx = fx;
+        final android.content.SharedPreferences prefs = v.prefs;
+        slot = new SaveSlot(
+            new SaveSlot.Store() {
+                public String get(String key) {
+                    return prefs.getString(key, "");
+                }
+
+                public void put(String key, String value) {
+                    prefs.edit().putString(key, value).apply();
+                }
+            },
+            SAVE,
+            Rogue.class
+        );
         assist = v.prefs.getBoolean("assist", false);
         restart();
     }
 
     static final String SAVE = "save_tower";
     long savedAs;
+    SaveSlot slot;
+    /** How long left to tell the player their saved run couldn't be loaded. */
+    long brokenMs;
 
     void saveNow() {
-        android.content.SharedPreferences.Editor e = v.prefs.edit();
         boolean over = run.phase == Rogue.WON || run.phase == Rogue.LOST;
-        e.putString(SAVE, over ? "" : new Save(run, mother, gift, intro).encode());
-        e.putInt(SAVE + "_floor", over ? 0 : run.floor + 1);
-        e.apply();
+        if (over) slot.clear();
+        else slot.write(new Save(run, mother, gift, intro));
+        v.prefs
+            .edit()
+            .putInt(SAVE + "_floor", over ? 0 : run.floor + 1)
+            .apply();
     }
 
     /** Changes whenever something worth keeping has happened. */
@@ -92,8 +111,17 @@ class TowerScreen {
 
     /** Picks up the saved run, paused, if there is one. */
     void resumeSaved() {
-        Save s = Save.decode(v.prefs.getString(SAVE, ""), Rogue.class);
-        if (s == null) return;
+        Save s = slot.load();
+        if (s == null) {
+            if (slot.broken) {
+                brokenMs = 7000;
+                v.prefs
+                    .edit()
+                    .putInt(SAVE + "_floor", 0)
+                    .apply();
+            }
+            return;
+        }
         run = (Rogue) s.run;
         mother = s.mother;
         gift = s.gift;
@@ -125,7 +153,7 @@ class TowerScreen {
     }
 
     void restart() {
-        run = new Rogue(new Random());
+        run = new Rogue(new Rng(new Random().nextLong()));
         undoSnap = null;
         paused = intro = gift = abandonArmed = false;
         shake = shownScore = 0;
@@ -240,9 +268,9 @@ class TowerScreen {
                 v.goHome();
             } else if (hit(abandonBtn, x, y)) {
                 if (abandonArmed) {
+                    slot.clear();
                     v.prefs
                         .edit()
-                        .putString(SAVE, "")
                         .putInt(SAVE + "_floor", 0)
                         .apply();
                     v.goHome();
@@ -450,6 +478,7 @@ class TowerScreen {
     }
 
     void update(long ms) {
+        brokenMs = Math.max(0, brokenMs - ms);
         phaseMs += ms;
         if (fingerprint() != savedAs) {
             savedAs = fingerprint();
@@ -717,6 +746,7 @@ class TowerScreen {
         }
         if (mother && !paused) drawMother(c);
         if (gift && !paused) drawGift(c);
+        if (brokenMs > 0) drawBroken(c);
         if (intro && !paused) {
             dim(c, 0xe60b0f19);
             float y = mainBtn.top;
@@ -776,6 +806,16 @@ class TowerScreen {
                 assist ? 0xff4ade80 : 0xff94a3b8
             );
         }
+    }
+
+    void drawBroken(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        p.setColor(0xf07f1d1d);
+        r.set(6 * u, t + 2 * u, w - 6 * u, t + 17 * u);
+        c.drawRoundRect(r, 4 * u, 4 * u, p);
+        text(c, "Sorry, we couldn't load your saved run.", w / 2, t + 9 * u, 3.8f * u, 0xffffffff);
+        text(c, "This one's a fresh climb.", w / 2, t + 14 * u, 3.3f * u, 0xfffca5a5);
     }
 
     void dim(Canvas c, int color) {
