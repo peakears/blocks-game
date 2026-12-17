@@ -53,6 +53,16 @@ public class GameView extends View {
         vibration,
         music,
         danger;
+    // game over sequence timings, in ms since the game ended
+    static final long OVERLAY_AT = 800,
+        COUNT_FROM = 1100,
+        COUNT_TO = 2200,
+        BUTTONS_AT = 1500;
+    final ArrayList<float[]> debris = new ArrayList<float[]>(); // x, y, vx, vy, color bits
+    final ArrayList<float[]> confetti = new ArrayList<float[]>();
+    long endMs;
+    boolean celebrated;
+    String[] award;
     long countdown, goFlash, heartbeat, rewind;
     static final long REWIND_ANIM_MS = 1800;
     int mode,
@@ -88,6 +98,8 @@ public class GameView extends View {
         g.party = mode == PARTY;
         g.reset();
         rewind = 0;
+        debris.clear();
+        confetti.clear();
         home = paused = finished = won = newBest = false;
         elapsed = 0;
         countdown = 3000;
@@ -107,6 +119,8 @@ public class GameView extends View {
         paused = false;
         ptr = -1;
         parts.clear();
+        debris.clear();
+        confetti.clear();
         shake = flash = trail = popup = 0;
         setKeepScreenOn(false);
     }
@@ -167,8 +181,9 @@ public class GameView extends View {
         musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
         soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
         vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
-        mainBtn.set(w / 2 - 33 * u, cy + 24 * u, w / 2 + 33 * u, cy + 42 * u);
-        homeBtn.set(w / 2 - 33 * u, cy + 47 * u, w / 2 + 33 * u, cy + 65 * u);
+        float drop = finished ? 20 * u : 0;
+        mainBtn.set(w / 2 - 33 * u, cy + 24 * u + drop, w / 2 + 33 * u, cy + 42 * u + drop);
+        homeBtn.set(w / 2 - 33 * u, cy + 47 * u + drop, w / 2 + 33 * u, cy + 65 * u + drop);
     }
 
     void select(int m) {
@@ -196,7 +211,7 @@ public class GameView extends View {
                 return true;
             }
             if (finished) {
-                if (SystemClock.uptimeMillis() - endedAt < 700) return true;
+                if (endMs < BUTTONS_AT) return true;
                 if (mainBtn.contains(x, y)) start();
                 else if (homeBtn.contains(x, y)) goHome();
                 return true;
@@ -373,8 +388,107 @@ public class GameView extends View {
                 ptr = -1;
                 saveBest();
                 fx.sound(won ? Feedback.TETRIS : Feedback.OVER);
+                endMs = 0;
+                celebrated = false;
+                award = Awards.pick(g, elapsed);
+                if (!won) crumble();
                 setKeepScreenOn(false);
             }
+        }
+    }
+
+    void crumble() {
+        shake = 1;
+        fx.vibrate(250);
+        parts.clear();
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) if (
+            g.board[y][x] != 0
+        ) debris.add(new float[] {
+            x,
+            y,
+            (rng.nextFloat() - .5f) * 7,
+            -rng.nextFloat() * 9 - (Game.H - y) * .15f,
+            Float.intBitsToFloat(COL[g.board[y][x] - 1]),
+        });
+    }
+
+    void drawGameOver(Canvas c, float dt) {
+        float w = getWidth(),
+            h = getHeight();
+        endMs += (long) (dt * 1000);
+        for (Iterator<float[]> it = debris.iterator(); it.hasNext(); ) {
+            float[] q = it.next();
+            q[0] += q[2] * dt;
+            q[1] += q[3] * dt;
+            q[3] += 48 * dt;
+            if (by + q[1] * cell > h) it.remove();
+            else block(c, q[0], q[1], Float.floatToRawIntBits(q[4]), false);
+        }
+        float fade = Math.max(0, Math.min(1, (endMs - OVERLAY_AT) / 400f));
+        p.setColor(((int) (0xcc * fade) << 24) | 0x0b0f19);
+        r.set(0, 0, w, h);
+        c.drawRect(r, p);
+        int a = (int) (255 * fade) << 24;
+        float cy = mainBtn.top - 44 * u;
+        if (fade > 0) {
+            String head = !won ? "GAME OVER" : mode == BLITZ ? "TIME'S UP" : "FINISHED!";
+            text(c, head, w / 2, cy - 22 * u, 14 * u, a | 0xffffff);
+            float t = Math.max(
+                0,
+                Math.min(1, (endMs - COUNT_FROM) / (float) (COUNT_TO - COUNT_FROM))
+            );
+            float eased = 1 - (1 - t) * (1 - t) * (1 - t);
+            String res =
+                mode != SPRINT
+                    ? "Score " + (int) (g.score * eased)
+                    : won
+                      ? time((long) (elapsed * eased))
+                      : g.lines + " / 40 lines";
+            text(c, res, w / 2, cy - 2 * u, 9 * u, a | 0xfacc15);
+        }
+        if (endMs >= COUNT_TO) {
+            if (newBest) {
+                if (!celebrated) {
+                    celebrated = true;
+                    fx.sound(Feedback.FANFARE);
+                    fx.vibrate(180);
+                    for (int i = 0; i < 140; i++) confetti.add(new float[] {
+                        rng.nextFloat() * w,
+                        -rng.nextFloat() * h * .7f,
+                        (rng.nextFloat() - .5f) * 14 * u,
+                        (38 + rng.nextFloat() * 45) * u,
+                        rng.nextFloat() * 6,
+                        Float.intBitsToFloat(COL[rng.nextInt(7)]),
+                    });
+                }
+                float pulse = 1 + .08f * (float) Math.sin(endMs / 160f);
+                text(c, "New best!", w / 2, cy + 10 * u, 6.5f * u * pulse, 0xff4ade80);
+            }
+            String stats = g.lines + (g.lines == 1 ? " line" : " lines");
+            if (g.tetrises > 0) stats +=
+                "  \u00b7  " + g.tetrises + (g.tetrises == 1 ? " Tetris" : " Tetrises");
+            if (g.maxCombo > 1) stats += "  \u00b7  best combo x" + g.maxCombo;
+            text(c, stats, w / 2, cy + 20 * u, 4.2f * u, 0xff94a3b8);
+            text(c, award[0], w / 2, cy + 31 * u, 6.2f * u, 0xffc084fc);
+            text(c, award[1], w / 2, cy + 38 * u, 4.2f * u, 0xff94a3b8);
+        }
+        if (endMs >= BUTTONS_AT) {
+            button(c, mainBtn, "Play again", 0xff4338ca, 0xffffffff);
+            button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
+        }
+        for (Iterator<float[]> it = confetti.iterator(); it.hasNext(); ) {
+            float[] q = it.next();
+            q[1] += q[3] * dt;
+            q[0] += q[2] * dt;
+            q[4] += 7 * dt;
+            if (q[1] > h) {
+                it.remove();
+                continue;
+            }
+            p.setColor(Float.floatToRawIntBits(q[5]));
+            float sx = 1.3f * u * (.25f + .75f * Math.abs((float) Math.cos(q[4])));
+            r.set(q[0] - sx, q[1] - 2 * u, q[0] + sx, q[1] + 2 * u);
+            c.drawRect(r, p);
         }
     }
 
@@ -733,7 +847,9 @@ public class GameView extends View {
             int last = g.rewindFrames.size() - 1;
             shown = g.rewindFrames.get((int) ((1 - rewind / (float) REWIND_ANIM_MS) * last));
         }
-        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) if (shown[y][x] != 0) {
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) if (
+            shown[y][x] != 0 && !(finished && !won)
+        ) {
             block(c, x, y, COL[shown[y][x] - 1], false);
             if (rewind == 0 && g.power[y][x] != 0) icon(c, x, y, g.power[y][x] - 1);
         }
@@ -923,30 +1039,14 @@ public class GameView extends View {
             3.6f * u,
             0xff64748b
         );
-        if (paused || finished) {
+        if (finished) drawGameOver(c, dt);
+        if (paused) {
             p.setColor(0xcc0b0f19);
             r.set(0, 0, w, getHeight());
             c.drawRect(r, p);
             float cy = mainBtn.top - 24 * u;
-            String head = paused
-                ? "PAUSED"
-                : !won
-                  ? "GAME OVER"
-                  : mode == BLITZ
-                    ? "TIME'S UP"
-                    : "FINISHED!";
-            text(c, head, w / 2, cy - 20 * u, 14 * u, 0xffffffff);
-            if (finished) {
-                String res =
-                    mode == SPRINT
-                        ? won
-                            ? time(elapsed)
-                            : g.lines + " / 40 lines"
-                        : "Score " + g.score;
-                text(c, res, w / 2, cy, 9 * u, 0xfffacc15);
-                if (newBest) text(c, "New best!", w / 2, cy + 13 * u, 6 * u, 0xff4ade80);
-            }
-            button(c, mainBtn, paused ? "Resume" : "Play again", 0xff4338ca, 0xffffffff);
+            text(c, "PAUSED", w / 2, cy - 20 * u, 14 * u, 0xffffffff);
+            button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
             button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
         }
         postInvalidateOnAnimation();

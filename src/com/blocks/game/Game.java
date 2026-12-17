@@ -69,6 +69,9 @@ public class Game {
 
     // Party mode. power[][] holds powerup id + 1 for board cells that carry one.
     public boolean party, shield;
+    // stats for the game over recap
+    public int tetrises, maxCombo, saves, griegsSurvived;
+    public final int[] used = new int[Powerups.WEIGHT.length];
     public int[][] power = new int[H][W];
     public int piecePower = -1,
         pieceCell,
@@ -104,6 +107,8 @@ public class Game {
         level = 1;
         over = false;
         combo = events = 0;
+        tetrises = maxCombo = saves = griegsSurvived = 0;
+        Arrays.fill(used, 0);
         power = new int[H][W];
         shield = false;
         clock = freezeMs = butterMs = gagMs = nextSnapshot = 0;
@@ -200,6 +205,7 @@ public class Game {
 
     private void secondWind() {
         shield = false;
+        saves++;
         for (int y = 0; y < H / 2; y++) for (int x = 0; x < W; x++) blast(x, y);
         fired.add(Powerups.SECOND_WIND);
         events |= POWER;
@@ -216,6 +222,7 @@ public class Game {
             return;
         }
         fired.add(id);
+        used[id]++;
         events |= POWER;
         switch (id) {
             case Powerups.BOMB:
@@ -426,7 +433,10 @@ public class Game {
             freezeMs = Math.max(0, freezeMs - ms);
             butterMs = Math.max(0, butterMs - ms);
             gagMs = Math.max(0, gagMs - ms);
-            if (gagMs == 0) gag = -1;
+            if (gagMs == 0) {
+                if (gag == Powerups.GRIEG) griegsSurvived++;
+                gag = -1;
+            }
             if (!timedActive() && !queued.isEmpty()) activate(queued.remove(0), 0, 0);
             if (clock >= nextSnapshot) {
                 nextSnapshot = clock + 1000;
@@ -470,6 +480,8 @@ public class Game {
             events |= CLEAR;
             clearedCount = n;
             combo++;
+            maxCombo = Math.max(maxCombo, combo);
+            if (n == 4) tetrises++;
             score += 50 * (combo - 1) * level;
         } else combo = 0;
         int[] pts = { 0, 100, 300, 500, 800 };
