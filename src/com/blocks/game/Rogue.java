@@ -72,7 +72,7 @@ public class Rogue implements java.io.Serializable {
     public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
     public int lastPoints, lastMult, lastFired, bestMove, bestLines;
     public long rentMs;
-    public boolean angry;
+    public boolean angry, undoUsed;
     public String lostWhy = "";
     private final Random rng;
 
@@ -108,8 +108,24 @@ public class Rogue implements java.io.Serializable {
         if (rare) scale = Mother.RISK;
     }
 
+    /** What the shop says is coming after it. */
+    public String nextUp() {
+        int f = floor + 1;
+        if (f == TARGET.length) return "Next: The Landlord \u00b7 " + maxHp() + " health";
+        return (
+            "Next: floor " +
+            (f + 1) +
+            " \u00b7 " +
+            Math.round(TARGET[f] * scale) +
+            " points \u00b7 " +
+            PIECES[f] +
+            " pieces"
+        );
+    }
+
     void startFloor() {
         phase = PLAY;
+        undoUsed = false;
         score = lastPoints = lastMult = 0;
         piecesLeft = boss() ? 0 : PIECES[floor];
         hp = maxHp();

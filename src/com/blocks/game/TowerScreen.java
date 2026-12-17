@@ -17,6 +17,7 @@ class TowerScreen {
         mainBtn = new RectF(),
         homeBtn = new RectF(),
         quitBtn = new RectF(),
+        undoBtn = new RectF(),
         abandonBtn = new RectF(),
         rerollBtn = new RectF(),
         nextBtn = new RectF(),
@@ -25,6 +26,8 @@ class TowerScreen {
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
+    /** The run as it was before the last placement. */
+    String undoSnap;
     boolean mother;
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, gift, abandonArmed;
@@ -84,8 +87,27 @@ class TowerScreen {
         paused = !mother;
     }
 
+    boolean canUndo() {
+        return undoSnap != null && !run.undoUsed && !run.boss() && playing();
+    }
+
+    void undo() {
+        Save s = Save.decode(undoSnap, Rogue.class);
+        undoSnap = null;
+        if (s == null) return;
+        run = (Rogue) s.run;
+        run.undoUsed = true;
+        run.g.events = 0;
+        shownScore = run.score;
+        popup = shake = 0;
+        saveNow();
+        savedAs = fingerprint();
+        fx.sound(Feedback.ROTATE);
+    }
+
     void restart() {
         run = new Rogue(new Random());
+        undoSnap = null;
         paused = intro = gift = abandonArmed = false;
         shake = shownScore = 0;
         tip = -1;
@@ -124,6 +146,7 @@ class TowerScreen {
         by = top + head;
         float bottom = by + cell * Game.H;
         placeBtn.set(w / 2 - 24 * u, bottom + 4 * u, w / 2 + 24 * u, bottom + 19 * u);
+        undoBtn.set(3 * u, placeBtn.top, placeBtn.left - 2 * u, placeBtn.bottom);
         menuBtn.set(w - 15 * u, top + 2 * u, w - 3 * u, top + 14 * u);
         float cy = top + h * .5f;
         mainBtn.set(w / 2 - 33 * u, cy + 28 * u, w / 2 + 33 * u, cy + 45 * u);
@@ -239,10 +262,16 @@ class TowerScreen {
             return;
         }
         Game g = run.g;
+        if (!run.boss() && undoBtn.contains(downX, downY)) {
+            if (undoBtn.contains(x, y) && canUndo()) undo();
+            return;
+        }
         if (!run.boss() && placeBtn.contains(downX, downY)) {
             if (placeBtn.contains(x, y)) {
+                undoSnap = run.undoUsed ? null : new Save(run, false, false, false).encode();
                 g.hardDrop();
                 run.afterLock();
+                if (run.phase != Rogue.PLAY) undoSnap = null;
             }
             return;
         }
@@ -284,7 +313,11 @@ class TowerScreen {
 
     void drag(float x, float y) {
         Game g = run.g;
-        if (g.pieces != gesturePiece || placeBtn.contains(downX, downY)) return;
+        if (
+            g.pieces != gesturePiece ||
+            placeBtn.contains(downX, downY) ||
+            (!run.boss() && undoBtn.contains(downX, downY))
+        ) return;
         if (axis == 0) {
             float dx = Math.abs(x - downX),
                 dy = Math.abs(y - downY);
@@ -615,10 +648,13 @@ class TowerScreen {
         );
         else {
             button(c, placeBtn, "PLACE", 0xff4338ca, 0xffffffff);
-            text(c, "tap", bx + cell, placeBtn.centerY() - u, 3.2f * u, 0xff64748b);
-            text(c, "rotate", bx + cell, placeBtn.centerY() + 3 * u, 3.2f * u, 0xff64748b);
-            text(c, "drag", bx + cell * 9, placeBtn.centerY() - u, 3.2f * u, 0xff64748b);
-            text(c, "move", bx + cell * 9, placeBtn.centerY() + 3 * u, 3.2f * u, 0xff64748b);
+            button(
+                c,
+                undoBtn,
+                run.undoUsed ? "Used" : "Undo",
+                0xff151c2e,
+                canUndo() ? 0xffe2e8f0 : 0xff475569
+            );
         }
     }
 
@@ -628,8 +664,10 @@ class TowerScreen {
         text(c, "SHOP", w / 2, t + 15 * u, 10 * u, 0xffffffff);
         String earned = "+" + run.payout + " for the floor";
         if (run.interest > 0) earned += "   +" + run.interest + " interest";
-        text(c, earned, w / 2, t + 24 * u, 3.8f * u, 0xff94a3b8);
-        text(c, run.coins + " coins", w / 2, t + 34 * u, 6 * u, 0xfffacc15);
+        text(c, earned, w / 2, t + 22.5f * u, 3.4f * u, 0xff94a3b8);
+
+        text(c, run.coins + " coins", w / 2, t + 30.5f * u, 5.4f * u, 0xfffacc15);
+        text(c, run.nextUp(), w / 2, t + 36 * u, 3.3f * u, 0xfff87171);
         for (int i = 0; i < run.offers.size(); i++) {
             int id = run.offers.get(i);
             RectF b = offerCards[i];

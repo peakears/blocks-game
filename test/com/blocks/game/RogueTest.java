@@ -127,6 +127,20 @@ public class RogueTest {
     }
 
     @Test
+    public void shopSaysWhatIsNext() {
+        assertEquals("Next: floor 2 \u00b7 420 points \u00b7 28 pieces", r.nextUp());
+        r.floor = 2;
+        assertEquals("Next: The Landlord \u00b7 15000 health", r.nextUp());
+    }
+
+    @Test
+    public void aNewFloorGivesTheUndoBack() {
+        r.undoUsed = true;
+        r.startFloor();
+        assertFalse(r.undoUsed);
+    }
+
+    @Test
     public void motherGivesCoins() {
         r.bless(0);
         assertEquals(15, r.coins);

@@ -81,6 +81,10 @@ public class GameView extends View {
         TROPHIES = 1,
         THEMES = 2,
         JUKEBOX = 3;
+    int musicVol, soundVol;
+    boolean volumeOpen;
+    String version = "";
+    final RectF[] volBtns = new RectF[10];
     int notes,
         song,
         songArmed = -1,
@@ -131,9 +135,10 @@ public class GameView extends View {
         super(c);
         this.fx = fx;
         prefs = c.getSharedPreferences("blocks", 0);
-        sound = prefs.getBoolean("sound", true);
+        soundVol = prefs.getInt("sound_vol", prefs.getBoolean("sound", true) ? 100 : 0);
+        for (int i = 0; i < volBtns.length; i++) volBtns[i] = new RectF();
         vibration = prefs.getBoolean("vibration", true);
-        music = prefs.getBoolean("music", true);
+        musicVol = prefs.getInt("music_vol", prefs.getBoolean("music", true) ? 100 : 0);
         mode = prefs.getInt("mode", 0);
         if (mode < 0 || mode >= MODES) mode = CLASSIC;
         for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
@@ -304,6 +309,11 @@ public class GameView extends View {
 
     /** Returns true if the back press was handled. */
     public boolean back() {
+        if (home && volumeOpen) {
+            volumeOpen = false;
+            invalidate();
+            return true;
+        }
         if (home && page != HOME) {
             page = HOME;
             invalidate();
@@ -497,7 +507,62 @@ public class GameView extends View {
         return true;
     }
 
+    void layoutVolume() {
+        float w = getWidth(),
+            cell = (w - 12 * u - 8 * u) / 5;
+        for (int i = 0; i < 10; i++) {
+            float l = 6 * u + (i % 5) * (cell + 2 * u),
+                t = padTop + (i < 5 ? 72 : 118) * u;
+            volBtns[i].set(l, t, l + cell, t + 16 * u);
+        }
+    }
+
+    void volumeTap(float x, float y) {
+        layoutVolume();
+        for (int i = 0; i < 10; i++) if (volBtns[i].contains(x, y)) {
+            int level = (i % 5) * 25;
+            if (i < 5) musicVol = level;
+            else soundVol = level;
+            prefs
+                .edit()
+                .putInt(i < 5 ? "music_vol" : "sound_vol", level)
+                .apply();
+            if (i >= 5) fx.sound(Feedback.CLEAR);
+            return;
+        }
+        if (y > padTop + 146 * u || y < padTop + 40 * u) volumeOpen = false;
+    }
+
+    void drawVolume(Canvas c) {
+        layoutVolume();
+        float w = getWidth();
+        p.setColor(0xf20b0f19);
+        r.set(0, 0, w, getHeight());
+        c.drawRect(r, p);
+        text(c, "VOLUME", w / 2, padTop + 40 * u, 9 * u, 0xffffffff);
+        text(c, "Music", w / 2, padTop + 66 * u, 5 * u, 0xff94a3b8);
+        text(c, "Sound effects", w / 2, padTop + 112 * u, 5 * u, 0xff94a3b8);
+        for (int i = 0; i < 10; i++) {
+            int level = (i % 5) * 25;
+            boolean on = level == (i < 5 ? musicVol : soundVol);
+            button(c, volBtns[i], "", on ? 0xff4338ca : 0xff151c2e, 0);
+            text(
+                c,
+                level == 0 ? "Off" : level + "%",
+                volBtns[i].centerX(),
+                volBtns[i].centerY() + 1.3f * u,
+                3.6f * u,
+                on ? 0xffffffff : 0xff94a3b8
+            );
+        }
+        text(c, "Tap below to close", w / 2, padTop + 160 * u, 3.6f * u, 0xff64748b);
+    }
+
     void homeTouch(float x, float y) {
+        if (volumeOpen) {
+            volumeTap(x, y);
+            return;
+        }
         if (page != HOME) {
             if (Math.abs(x - downX) > 10 * u || Math.abs(y - downY) > 10 * u) return;
             if (backBtn.contains(x, y)) page = HOME;
@@ -551,13 +616,8 @@ public class GameView extends View {
         if (Math.abs(y - downY) > 10 * u) return;
         float cy = playBtn.top - 20 * u;
         if (playBtn.contains(x, y)) start();
-        else if (soundBtn.contains(x, y)) {
-            sound = !sound;
-            prefs.edit().putBoolean("sound", sound).apply();
-            fx.sound(Feedback.ROTATE);
-        } else if (musicBtn.contains(x, y)) {
-            music = !music;
-            prefs.edit().putBoolean("music", music).apply();
+        else if (soundBtn.contains(x, y) || musicBtn.contains(x, y)) {
+            volumeOpen = true;
         } else if (vibeBtn.contains(x, y)) {
             vibration = !vibration;
             prefs.edit().putBoolean("vibration", vibration).apply();
@@ -1524,8 +1584,27 @@ public class GameView extends View {
             3.6f * u,
             0xff4ade80
         );
-        toggle(c, musicBtn, "Music", music);
-        toggle(c, soundBtn, "Sound", sound);
+        toggleless(
+            c,
+            musicBtn,
+            musicVol == 0 ? "Music off" : "Music " + musicVol + "%",
+            musicVol == 0 ? 0xff64748b : 0xffe2e8f0
+        );
+        toggleless(
+            c,
+            soundBtn,
+            soundVol == 0 ? "Sound off" : "Sound " + soundVol + "%",
+            soundVol == 0 ? 0xff64748b : 0xffe2e8f0
+        );
+        if (version.length() > 0) text(
+            c,
+            "v" + version,
+            12 * u,
+            padTop + 6.5f * u,
+            2.6f * u,
+            0xff475569
+        );
+        if (volumeOpen) drawVolume(c);
         toggle(c, vibeBtn, "Vibrate", vibration);
     }
 

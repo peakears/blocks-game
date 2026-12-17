@@ -57,6 +57,11 @@ public class MainActivity extends Activity implements Feedback {
 
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         v = new GameView(this, this);
+        try {
+            v.version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            // no label then
+        }
         v.setOnApplyWindowInsetsListener(
             new View.OnApplyWindowInsetsListener() {
                 public WindowInsets onApplyWindowInsets(View view, WindowInsets in) {
@@ -70,11 +75,16 @@ public class MainActivity extends Activity implements Feedback {
     }
 
     public void sound(int id) {
-        if (prefs.getBoolean("sound", true)) pool.play(ids[id], 1, 1, 1, 0, 1);
+        sound(id, 1f);
     }
 
     public void sound(int id, float rate) {
-        if (prefs.getBoolean("sound", true)) pool.play(ids[id], 1, 1, 1, 0, rate);
+        float vol = volume("sound") / 100f;
+        if (vol > 0) pool.play(ids[id], vol, vol, 1, 0, rate);
+    }
+
+    int volume(String kind) {
+        return prefs.getInt(kind + "_vol", prefs.getBoolean(kind, true) ? 100 : 0);
     }
 
     public void muffle(boolean on) {
@@ -82,7 +92,7 @@ public class MainActivity extends Activity implements Feedback {
     }
 
     void applyMuffle(int track) {
-        float vol = muffled ? 0.25f : 0.55f;
+        float vol = ((muffled ? 0.25f : 0.55f) * volume("music")) / 100f;
         players[track].setVolume(vol);
         try {
             if (eq[track] == null) {
@@ -122,7 +132,7 @@ public class MainActivity extends Activity implements Feedback {
         if (players[track] == null) players[track] = Loop.create(this, tracks[track]);
         Loop player = players[track];
         if (player == null) return;
-        playing = playing && resumed && prefs.getBoolean("music", true);
+        playing = playing && resumed && volume("music") > 0;
         if (!playing) {
             if (player.isPlaying()) player.pause();
             return;

@@ -54,6 +54,22 @@ public class SaveTest {
     }
 
     @Test
+    public void undoingBringsBackTheSamePieces() {
+        Rogue r = new Rogue(new Random(9));
+        String before = new Save(r, false, false, false).encode();
+        int type = r.g.type,
+            next = r.g.next;
+        r.g.hardDrop();
+        r.afterLock();
+        Rogue undone = (Rogue) Save.decode(before, Rogue.class).run;
+        assertEquals(type, undone.g.type);
+        assertEquals(next, undone.g.next);
+        undone.g.hardDrop();
+        undone.afterLock();
+        assertEquals(r.g.next, undone.g.next);
+    }
+
+    @Test
     public void screenStateIsKept() {
         Save s = Save.decode(
             new Save(new Rogue(new Random()), true, false, true).encode(),
