@@ -63,6 +63,18 @@ public class GameView extends View {
     long endMs;
     boolean celebrated;
     String[] award;
+    // achievements and themes
+    static final int HOME = 0,
+        TROPHIES = 1,
+        THEMES = 2;
+    int page, theme;
+    final int[] stats = new int[Achievements.KEY.length];
+    int[] counted = new int[Achievements.KEY.length];
+    final ArrayList<String> unlocks = new ArrayList<String>();
+    final RectF trophyBtn = new RectF(),
+        themeBtn = new RectF(),
+        backBtn = new RectF();
+    final RectF[] themeCards = new RectF[Achievements.THEMES.length];
     long countdown, goFlash, heartbeat, rewind;
     static final long REWIND_ANIM_MS = 1800;
     int mode,
@@ -92,11 +104,19 @@ public class GameView extends View {
         vibration = prefs.getBoolean("vibration", true);
         music = prefs.getBoolean("music", true);
         mode = prefs.getInt("mode", 0);
+        for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
+        theme = prefs.getInt("theme", 0);
+        if (theme < 0 || theme >= themeCards.length || !Achievements.unlocked(theme, stats)) theme =
+            0;
+        for (int i = 0; i < themeCards.length; i++) themeCards[i] = new RectF();
     }
 
     void start() {
+        if (!home) recordStats(false);
         g.party = mode == PARTY;
         g.reset();
+        counted = new int[Achievements.KEY.length];
+        unlocks.clear();
         rewind = 0;
         debris.clear();
         confetti.clear();
@@ -113,7 +133,29 @@ public class GameView extends View {
         setKeepScreenOn(true);
     }
 
+    /** Folds this game's progress into the all-time stats. Safe to call more than once. */
+    void recordStats(boolean gameFinished) {
+        boolean[] had = new boolean[Achievements.ALL.length];
+        for (int i = 0; i < had.length; i++) had[i] = Achievements.ALL[i].done(stats);
+        int[] now = Achievements.of(g);
+        Achievements.merge(stats, counted, now);
+        counted = now;
+        if (gameFinished) stats[Achievements.GAMES]++;
+        SharedPreferences.Editor e = prefs.edit();
+        for (int i = 0; i < stats.length; i++) e.putInt(Achievements.KEY[i], stats[i]);
+        e.apply();
+        for (int i = 0; i < had.length; i++) {
+            Achievements.Achievement a = Achievements.ALL[i];
+            if (had[i] || !a.done(stats)) continue;
+            unlocks.add(
+                a.theme >= 0 ? Achievements.THEMES[a.theme].name + " theme unlocked!" : a.title
+            );
+        }
+    }
+
     void goHome() {
+        if (!home) recordStats(false);
+        page = HOME;
         saveBest();
         home = true;
         paused = false;
@@ -127,12 +169,18 @@ public class GameView extends View {
 
     public void pause() {
         if (!home && !finished) paused = true;
+        if (!home) recordStats(false);
         ptr = -1;
         saveBest();
     }
 
     /** Returns true if the back press was handled. */
     public boolean back() {
+        if (home && page != HOME) {
+            page = HOME;
+            invalidate();
+            return true;
+        }
         if (home) return false;
         if (finished || paused) goHome();
         else pause();
@@ -178,6 +226,15 @@ public class GameView extends View {
         float cy = padTop + h * .46f;
         playBtn.set(w / 2 - 25 * u, cy + 17 * u, w / 2 + 25 * u, cy + 35 * u);
         float ty = padTop + h - 24 * u;
+        trophyBtn.set(6 * u, ty - 38 * u, w / 2 - 2 * u, ty - 23 * u);
+        themeBtn.set(w / 2 + 2 * u, ty - 38 * u, w - 6 * u, ty - 23 * u);
+        backBtn.set(3 * u, padTop + 3 * u, 25 * u, padTop + 17 * u);
+        float cw = (w - 18 * u) / 2;
+        for (int i = 0; i < themeCards.length; i++) {
+            float l = 6 * u + (i % 2) * (cw + 6 * u),
+                tt = padTop + (25 + (i / 2) * 52) * u;
+            themeCards[i].set(l, tt, l + cw, tt + 47 * u);
+        }
         musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
         soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
         vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
@@ -262,6 +319,26 @@ public class GameView extends View {
     }
 
     void homeTouch(float x, float y) {
+        if (page != HOME) {
+            if (Math.abs(x - downX) > 10 * u || Math.abs(y - downY) > 10 * u) return;
+            if (backBtn.contains(x, y)) page = HOME;
+            else if (page == THEMES) for (int i = 0; i < themeCards.length; i++) if (
+                themeCards[i].contains(x, y) && Achievements.unlocked(i, stats)
+            ) {
+                theme = i;
+                prefs.edit().putInt("theme", i).apply();
+                fx.sound(Feedback.CLEAR);
+            }
+            return;
+        }
+        if (trophyBtn.contains(downX, downY) && trophyBtn.contains(x, y)) {
+            page = TROPHIES;
+            return;
+        }
+        if (themeBtn.contains(downX, downY) && themeBtn.contains(x, y)) {
+            page = THEMES;
+            return;
+        }
         float dx = x - downX;
         if (Math.abs(dx) > 10 * u) {
             select(mode + (dx < 0 ? 1 : -1));
@@ -391,6 +468,7 @@ public class GameView extends View {
                 endMs = 0;
                 celebrated = false;
                 award = Awards.pick(g, elapsed);
+                recordStats(true);
                 if (!won) crumble();
                 setKeepScreenOn(false);
             }
@@ -476,6 +554,14 @@ public class GameView extends View {
             button(c, mainBtn, "Play again", 0xff4338ca, 0xffffffff);
             button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
         }
+        if (endMs >= COUNT_TO) for (int i = 0; i < Math.min(3, unlocks.size()); i++) {
+            float y = padTop + (24 + i * 14) * u;
+            p.setColor(0xf0422006);
+            r.set(10 * u, y, w - 10 * u, y + 12 * u);
+            c.drawRoundRect(r, 4 * u, 4 * u, p);
+            text(c, "\uD83C\uDFC6", 19 * u, y + 8.6f * u, 6.5f * u, 0xffffffff);
+            text(c, unlocks.get(i), w / 2 + 5 * u, y + 8 * u, 4.4f * u, 0xfffacc15);
+        }
         for (Iterator<float[]> it = confetti.iterator(); it.hasNext(); ) {
             float[] q = it.next();
             q[1] += q[3] * dt;
@@ -541,9 +627,12 @@ public class GameView extends View {
     }
 
     int skin(int color) {
-        if (home || (g.gag != Powerups.CLOVER && g.gag != Powerups.DISCO)) return color;
         int i = 0;
-        while (i < 6 && COL[i] != color) i++;
+        while (i < 7 && COL[i] != color) i++;
+        if (i == 7) return color;
+        if (
+            home || (g.gag != Powerups.CLOVER && g.gag != Powerups.DISCO)
+        ) return Achievements.THEMES[theme].blocks[i];
         if (g.gag == Powerups.CLOVER) return GREENS[i];
         // one color step per beat at 114 bpm
         return COL[(int) ((i + gagTime() / 526) % 7)];
@@ -714,6 +803,83 @@ public class GameView extends View {
         text(c, label, b.centerX(), b.centerY() + 2.1f * u, 6 * u, color);
     }
 
+    void drawTrophies(Canvas c) {
+        float w = getWidth(),
+            top = padTop;
+        button(c, backBtn, "<", 0xff1e293b, 0xffe2e8f0);
+        text(c, "TROPHIES", w / 2, top + 13 * u, 9 * u, 0xffffffff);
+        text(
+            c,
+            stats[Achievements.LINES] +
+                " lines  \u00b7  " +
+                stats[Achievements.TETRISES] +
+                " Tetrises  \u00b7  " +
+                stats[Achievements.GAMES] +
+                " games",
+            w / 2,
+            top + 24 * u,
+            4 * u,
+            0xff94a3b8
+        );
+        for (int i = 0; i < Achievements.ALL.length; i++) {
+            Achievements.Achievement a = Achievements.ALL[i];
+            float y = top + (28.5f + i * 14.1f) * u;
+            boolean done = a.done(stats);
+            p.setColor(done ? 0xff1f2a1c : 0xff151c2e);
+            r.set(5 * u, y, w - 5 * u, y + 12.6f * u);
+            c.drawRoundRect(r, 3 * u, 3 * u, p);
+            float frac = Math.min(1, stats[a.stat] / (float) a.target);
+            p.setColor(done ? 0xff4ade80 : 0xff4338ca);
+            r.set(9 * u, y + 9.6f * u, 9 * u + (w - 18 * u) * frac, y + 10.8f * u);
+            if (frac > 0) c.drawRect(r, p);
+            text(c, a.title, w * .29f, y + 6.8f * u, 4.3f * u, done ? 0xff4ade80 : 0xffffffff);
+            String right = done ? "Done" : a.desc + "  " + stats[a.stat] + "/" + a.target;
+            text(c, right, w * .74f, y + 6.6f * u, 3.05f * u, 0xff94a3b8);
+        }
+    }
+
+    void drawThemes(Canvas c) {
+        float w = getWidth();
+        button(c, backBtn, "<", 0xff1e293b, 0xffe2e8f0);
+        text(c, "THEMES", w / 2, padTop + 13 * u, 9 * u, 0xffffffff);
+        for (int i = 0; i < themeCards.length; i++) {
+            RectF b = themeCards[i];
+            Achievements.Theme th = Achievements.THEMES[i];
+            boolean open = Achievements.unlocked(i, stats);
+            if (i == theme) {
+                p.setColor(0xffe2e8f0);
+                r.set(b.left - u, b.top - u, b.right + u, b.bottom + u);
+                c.drawRoundRect(r, 6 * u, 6 * u, p);
+            }
+            p.setColor(0xff000000 | th.board);
+            c.drawRoundRect(b, 5 * u, 5 * u, p);
+            float s = (b.right - b.left) / 9;
+            for (int k = 0; k < 7; k++) {
+                p.setColor(open ? th.blocks[k] : shade(th.blocks[k], .28f));
+                r.set(
+                    b.left + (k + 1.08f) * s,
+                    b.top + 7 * u,
+                    b.left + (k + 1.92f) * s,
+                    b.top + 7 * u + .84f * s
+                );
+                c.drawRoundRect(r, s * .18f, s * .18f, p);
+            }
+            text(c, th.name, b.centerX(), b.top + 29 * u, 5.4f * u, open ? 0xffffffff : 0xff94a3b8);
+            String sub = i == theme ? "Selected" : open ? "Tap to use" : "";
+            for (Achievements.Achievement a : Achievements.ALL)
+                if (!open && a.theme == i) sub =
+                    a.desc + "  (" + stats[a.stat] + "/" + a.target + ")";
+            text(
+                c,
+                sub,
+                b.centerX(),
+                b.top + 39 * u,
+                3.05f * u,
+                i == theme ? 0xff4ade80 : 0xff94a3b8
+            );
+        }
+    }
+
     void drawHome(Canvas c, float dt) {
         float w = getWidth(),
             h = getHeight() - padTop - padBottom;
@@ -758,6 +924,8 @@ public class GameView extends View {
             0xff151c2e,
             sound ? 0xffe2e8f0 : 0xff64748b
         );
+        button(c, trophyBtn, "Trophies", 0xff151c2e, 0xfffacc15);
+        button(c, themeBtn, "Themes", 0xff151c2e, 0xffc084fc);
         button(
             c,
             musicBtn,
@@ -800,14 +968,19 @@ public class GameView extends View {
             }
         }
         fx.music(musicTrack(), !home && !paused && !finished && countdown == 0, musicSpeed());
-        int bg = BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
+        int bg =
+            theme != 0
+                ? Achievements.THEMES[theme].bg
+                : BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
         float k = 1 - (float) Math.exp(-3 * dt);
         bgR += (((bg >> 16) & 255) - bgR) * k;
         bgG += (((bg >> 8) & 255) - bgG) * k;
         bgB += ((bg & 255) - bgB) * k;
         c.drawColor(0xff000000 | ((int) bgR << 16) | ((int) bgG << 8) | (int) bgB);
         if (home) {
-            drawHome(c, dt);
+            if (page == TROPHIES) drawTrophies(c);
+            else if (page == THEMES) drawThemes(c);
+            else drawHome(c, dt);
             postInvalidateOnAnimation();
             return;
         }
@@ -817,7 +990,7 @@ public class GameView extends View {
             (rng.nextFloat() - .5f) * shake * cell * .7f,
             (rng.nextFloat() - .5f) * shake * cell * .7f
         );
-        p.setColor(0xa0151c2e);
+        p.setColor(0xa0000000 | Achievements.THEMES[theme].board);
         r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
         c.drawRect(r, p);
         p.setColor(0x30475569);
@@ -828,7 +1001,7 @@ public class GameView extends View {
             p
         );
         if (trail > .01f && g.dropCells != null) {
-            int col = COL[g.dropType] & 0xffffff;
+            int col = skin(COL[g.dropType]) & 0xffffff;
             for (int[] q : g.dropCells)
                 for (int y = g.dropFrom; y < g.dropTo; y++) {
                     float f = (y - g.dropFrom + 1f) / (g.dropTo - g.dropFrom);
@@ -912,7 +1085,7 @@ public class GameView extends View {
                 it.remove();
                 continue;
             }
-            int col = Float.floatToRawIntBits(q[5]) & 0xffffff;
+            int col = skin(Float.floatToRawIntBits(q[5])) & 0xffffff;
             p.setColor(col | ((int) (255 * Math.min(1, q[4] * 2)) << 24));
             float s = cell * .13f;
             r.set(
@@ -1002,7 +1175,7 @@ public class GameView extends View {
         for (int[] q : Game.cells(g.next, 0)) {
             float ox = 66 * u - (g.next < 2 ? 2 : 1.5f) * ns,
                 oy = t + (g.next == 0 ? 6.5f : 9) * u;
-            p.setColor(COL[g.next]);
+            p.setColor(skin(COL[g.next]));
             r.set(
                 ox + q[0] * ns + 2,
                 oy + q[1] * ns + 2,
