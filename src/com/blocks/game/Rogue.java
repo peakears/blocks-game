@@ -52,6 +52,16 @@ public class Rogue {
         "+2 mult per empty Charm slot",
         "+1 mult per 5 coins held, up to +6",
     };
+    public static final String[] ICON = {
+        "\uD83D\uDC8E",
+        "\uD83D\uDEA9",
+        "\uD83D\uDCE6",
+        "\u23F0",
+        "\uD83C\uDFBB",
+        "\uD83C\uDF66",
+        "\uD83C\uDF43",
+        "\uD83D\uDC37",
+    };
     public static final int[] PRICE = { 7, 6, 7, 6, 10, 6, 8, 5 };
 
     public final Game g = new Game();
