@@ -27,10 +27,10 @@ Then Steve sits down on the throne. Hard mode unlocked.
 ## Characters
 
 - **Edvard Grieg.** The Mountain King. Plays like a villain, is actually a prisoner. Very tired.
-- **The Janitor.** Came to destroy the tower. Saw the state of the place and felt he had to clean it first. That was decades ago.
+- **The Janitor.** Came to destroy the tower. Saw the state of the place and felt he had to clean it first. That was decades ago. When beaten: "I can go home now? ...I don't remember where I live."
 - **The Landlord.** Lived below Grieg and came up to ask him to turn it down. That was 150 years ago. He has knocked every single day, and he raises the floor to get closer to the door. When beaten: "...could you ask him to turn it down?"
 - **The Magician.** Came to make the song disappear, and he did it, once, for four glorious seconds. Then someone in the audience went "hey, how did that one go?" and hummed it. He has never forgiven that man. When beaten: "It was Steve. Steve hummed it."
-- **The Referee.** Came to rule the song illegal. Is still reviewing the play.
+- **The Referee.** Came to rule the song illegal. Is still reviewing the play. When beaten: "Between you and me, it's a pretty good song."
 - **Sketchy Steve.** No record of him entering. No record of him at all.
 
 ## How we tell it
