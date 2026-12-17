@@ -1,0 +1,238 @@
+package com.blocks.game;
+
+import java.util.*;
+
+/** Tower mode prototype: run state, scoring, Charms, shop and The Landlord. No Android. */
+public class Rogue {
+
+    public static final int PLAY = 0,
+        SHOP = 1,
+        WON = 2,
+        LOST = 3;
+
+    // Balance knobs, all in one place for playtesting.
+    static final int[] TARGET = { 100, 220, 400 };
+    static final int PIECES = 30;
+    static final int BOSS_HP = 900;
+    static final long RENT_MS = 20000,
+        ANGRY_RENT_MS = 13000,
+        RENT_PER_LINE_MS = 3000;
+    static final int[] BASE = { 0, 10, 30, 60, 120 };
+    static final int SLOTS = 5,
+        START_REROLL = 2,
+        PAYOUT = 8;
+    static final int RED = 5,
+        GARBAGE = 8;
+
+    public static final int PURIST = 0,
+        RED_SCARE = 1,
+        BASEMENT = 2,
+        PROCRASTINATOR = 3,
+        VIOLIN = 4,
+        DOUBLE_DIP = 5,
+        MINIMALIST = 6,
+        CHEAPSKATE = 7;
+    public static final String[] NAME = {
+        "Purist",
+        "Red Scare",
+        "Basement Dweller",
+        "Procrastinator",
+        "Grieg's Violin",
+        "Double Dip",
+        "Minimalist",
+        "Cheapskate",
+    };
+    public static final String[] DESC = {
+        "Tetrises get +4 mult",
+        "+1 mult per red block in a cleared line",
+        "Clearing the bottom row scores triple",
+        "+10 mult on your last 5 pieces of a floor",
+        "x3 mult. The music never stops speeding up",
+        "Doubles get +3 mult",
+        "+2 mult per empty Charm slot",
+        "+1 mult per 5 coins held, up to +6",
+    };
+    public static final int[] PRICE = { 7, 6, 7, 6, 10, 6, 8, 5 };
+
+    public final Game g = new Game();
+    public final ArrayList<Integer> charms = new ArrayList<Integer>();
+    public final ArrayList<Integer> offers = new ArrayList<Integer>();
+    public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
+    public int lastPoints, lastMult;
+    public long rentMs;
+    public boolean angry;
+    public String lostWhy = "";
+    private final Random rng;
+
+    public Rogue(Random rng) {
+        this.rng = rng;
+        startFloor();
+    }
+
+    public boolean boss() {
+        return floor == TARGET.length;
+    }
+
+    public int target() {
+        return boss() ? BOSS_HP : TARGET[floor];
+    }
+
+    void startFloor() {
+        phase = PLAY;
+        score = lastPoints = lastMult = 0;
+        piecesLeft = PIECES;
+        hp = BOSS_HP;
+        angry = false;
+        rentMs = RENT_MS;
+        g.look = boss() ? 0 : 2;
+        g.reset();
+        g.events = 0;
+    }
+
+    public boolean has(int charm) {
+        return charms.contains(charm);
+    }
+
+    int mult(int lines, int combo, int red) {
+        int m = Math.max(1, combo);
+        if (has(PURIST) && lines == 4) m += 4;
+        if (has(RED_SCARE)) m += red;
+        if (has(PROCRASTINATOR) && !boss() && piecesLeft <= 5) m += 10;
+        if (has(DOUBLE_DIP) && lines == 2) m += 3;
+        if (has(MINIMALIST)) m += 2 * (SLOTS - charms.size());
+        if (has(CHEAPSKATE)) m += Math.min(6, coins / 5);
+        if (has(VIOLIN)) m *= 3;
+        return m;
+    }
+
+    /** Call after g has locked a piece, with g.events still set. */
+    public void afterLock() {
+        if (phase != PLAY || (g.events & Game.LOCK) == 0) return;
+        if ((g.events & Game.CLEAR) != 0) {
+            int n = g.clearedCount,
+                red = 0;
+            boolean bottom = false;
+            for (int i = 0; i < n; i++) {
+                if (g.clearedRows[i] == Game.H - 1) bottom = true;
+                for (int v : g.clearedCells[i]) if (v == RED) red++;
+            }
+            lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1);
+            lastMult = mult(n, g.combo, red);
+            int gained = lastPoints * lastMult;
+            score += gained;
+            if (boss()) {
+                hp = Math.max(0, hp - gained);
+                rentMs += RENT_PER_LINE_MS * n;
+                if (hp <= BOSS_HP / 2 && !angry) {
+                    angry = true;
+                    rentMs = Math.min(rentMs, ANGRY_RENT_MS);
+                }
+            }
+        }
+        if (boss()) {
+            if (hp == 0) phase = WON;
+            else if (g.over) lose("You topped out");
+            return;
+        }
+        piecesLeft--;
+        if (score >= target()) winFloor();
+        else if (g.over) lose("You topped out");
+        else if (piecesLeft == 0) lose("Out of pieces");
+    }
+
+    void lose(String why) {
+        phase = LOST;
+        lostWhy = why;
+    }
+
+    void winFloor() {
+        interest = Math.min(5, coins / 5);
+        payout = PAYOUT + piecesLeft / 3;
+        coins += payout + interest;
+        phase = SHOP;
+        reroll = START_REROLL;
+        stock();
+    }
+
+    void stock() {
+        offers.clear();
+        ArrayList<Integer> pool = new ArrayList<Integer>();
+        for (int i = 0; i < NAME.length; i++) if (!has(i)) pool.add(i);
+        Collections.shuffle(pool, rng);
+        for (int i = 0; i < Math.min(3, pool.size()); i++) offers.add(pool.get(i));
+    }
+
+    public boolean buy(int slot) {
+        if (phase != SHOP || slot < 0 || slot >= offers.size()) return false;
+        int id = offers.get(slot);
+        if (charms.size() >= SLOTS || coins < PRICE[id]) return false;
+        coins -= PRICE[id];
+        charms.add(id);
+        offers.remove(slot);
+        return true;
+    }
+
+    public boolean sell(int slot) {
+        if (phase != SHOP || slot < 0 || slot >= charms.size()) return false;
+        coins += PRICE[charms.remove(slot)] / 2;
+        return true;
+    }
+
+    public boolean reroll() {
+        if (phase != SHOP || coins < reroll) return false;
+        coins -= reroll;
+        reroll++;
+        stock();
+        return true;
+    }
+
+    public void next() {
+        if (phase != SHOP) return;
+        floor++;
+        startFloor();
+    }
+
+    /** Real time, for the boss. Puzzle floors have no clock. */
+    public void tick(long ms) {
+        if (phase != PLAY || !boss()) return;
+        g.tick(ms);
+        afterLockKeepingEvents();
+        if (phase != PLAY) return;
+        rentMs -= ms;
+        if (rentMs <= 0) {
+            rentMs = angry ? ANGRY_RENT_MS : RENT_MS;
+            raiseFloor();
+        }
+    }
+
+    private void afterLockKeepingEvents() {
+        if ((g.events & Game.LOCK) != 0 && counted != g.pieces) {
+            counted = g.pieces;
+            afterLock();
+        }
+    }
+
+    private int counted = -1;
+
+    void raiseFloor() {
+        for (int v : g.board[0])
+            if (v != 0) {
+                g.over = true;
+                lose("The Landlord raised the roof into you");
+                return;
+            }
+        for (int y = 0; y < Game.H - 1; y++) g.board[y] = g.board[y + 1];
+        int[] row = new int[Game.W];
+        Arrays.fill(row, GARBAGE);
+        row[rng.nextInt(Game.W)] = 0;
+        g.board[Game.H - 1] = row;
+        while (!g.fits(g.rot, g.px, g.py)) {
+            if (g.py == 0) {
+                g.over = true;
+                lose("The Landlord raised the roof into you");
+                return;
+            }
+            g.py--;
+        }
+    }
+}

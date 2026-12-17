@@ -55,6 +55,9 @@ public class Game {
     public int[][] board = new int[H][W];
     public int type, rot, px, py, next, score, lines, level, pieces;
     public boolean over, zapped;
+    /** Pieces already drawn beyond `next`, for modes that preview more than one. */
+    public final ArrayList<Integer> ahead = new ArrayList<Integer>();
+    public int look;
     // what just happened, for the view to animate
     public int events, combo, clearedCount, dropFrom, dropTo;
     public int[] clearedRows = new int[4];
@@ -122,6 +125,7 @@ public class Game {
         history.clear();
         triggered.clear();
         bag.clear();
+        ahead.clear();
         next = draw();
         spawn();
     }
@@ -142,7 +146,10 @@ public class Game {
         if (longLeft > 0) {
             next = 0;
             longLeft--;
-        } else next = draw();
+        } else {
+            while (ahead.size() <= look) ahead.add(draw());
+            next = ahead.remove(0);
+        }
         nextPower = party ? rollPower() : -1;
         nextCell = rng.nextInt(4);
         rot = 0;
