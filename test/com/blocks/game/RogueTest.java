@@ -219,6 +219,63 @@ public class RogueTest {
         assertFalse(r.usePower(0));
     }
 
+    /** One drop away from topping out, in the middle of an eviction. */
+    void aboutToTopOut() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int y = 2; y < Game.H; y++) for (int x = 0; x < Game.W - 1; x++) g.board[y][x] = 1;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 3;
+        g.py = 0;
+        g.events = 0;
+    }
+
+    @Test
+    public void aFlickThatTopsYouOutEndsTheRunBeforeItCanBeSaved() {
+        aboutToTopOut();
+        r.drop();
+        Rogue loaded = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertEquals(Rogue.LOST, loaded.phase);
+    }
+
+    @Test
+    public void aDropIsOnlyCountedOnce() {
+        clear(1, 1);
+        int perClear = r.score;
+        r = new Rogue(new Random(1));
+        aim(1);
+        r.drop();
+        r.afterLockKeepingEvents();
+        assertEquals(perClear, r.score);
+        assertEquals(1, r.totalLines);
+    }
+
+    @Test
+    public void aDeadBoardThatWasSavedAsPlayingEndsOnLoad() {
+        aboutToTopOut();
+        r.g.hardDrop();
+        assertTrue(r.g.over);
+        Rogue loaded = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        loaded.settle();
+        assertEquals(Rogue.LOST, loaded.phase);
+    }
+
+    @Test
+    public void settlingAHealthyRunChangesNothing() {
+        r.settle();
+        assertEquals(Rogue.PLAY, r.phase);
+    }
+
     @Test
     public void previewChangesNothing() {
         aim(2);

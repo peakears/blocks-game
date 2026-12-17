@@ -100,7 +100,9 @@ class TowerScreen {
         intro = s.intro;
         seenPhase = run.phase;
         savedAs = fingerprint();
-        paused = !mother;
+        // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
+        run.settle();
+        paused = !mother && run.phase != Rogue.LOST;
         run.brace();
     }
 
@@ -336,8 +338,7 @@ class TowerScreen {
             if (placeBtn.contains(x, y)) {
                 undoSnap =
                     run.undoUsed || run.boss() ? null : new Save(run, false, false, false).encode();
-                g.hardDrop();
-                run.afterLock();
+                run.drop();
                 if (run.phase != Rogue.PLAY) undoSnap = null;
             }
             return;
@@ -347,7 +348,7 @@ class TowerScreen {
             run.live() && t < 250 && y - downY > 1.5f * cell && y - downY > 2 * Math.abs(x - downX);
         if (!flick) drag(x, y);
         if (g.pieces != gesturePiece) return;
-        if (flick) g.hardDrop();
+        if (flick) run.drop();
         else if (axis == 0 && t < 400) g.rotate();
     }
 

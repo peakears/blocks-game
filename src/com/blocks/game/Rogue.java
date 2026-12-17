@@ -470,7 +470,7 @@ public class Rogue implements java.io.Serializable {
         }
     }
 
-    private void afterLockKeepingEvents() {
+    void afterLockKeepingEvents() {
         if ((g.events & Game.LOCK) != 0 && counted != g.pieces) {
             counted = g.pieces;
             afterLock();
@@ -478,6 +478,22 @@ public class Rogue implements java.io.Serializable {
     }
 
     private int counted = -1;
+
+    /**
+     * Drops the piece and deals with the result in one step. Doing these separately leaves a
+     * moment where the board is dead but the run still says it's playing, and that can be saved.
+     */
+    public void drop() {
+        if (phase != PLAY || g.over) return;
+        g.hardDrop();
+        counted = g.pieces;
+        afterLock();
+    }
+
+    /** Call on a run that was just loaded: a dead board can't still be in play. */
+    public void settle() {
+        if (phase == PLAY && g.over) lose("You topped out");
+    }
 
     void raiseFloor() {
         raiseFloor(false);
