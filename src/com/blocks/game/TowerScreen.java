@@ -17,7 +17,9 @@ class TowerScreen {
         mainBtn = new RectF(),
         homeBtn = new RectF(),
         rerollBtn = new RectF(),
-        nextBtn = new RectF();
+        nextBtn = new RectF(),
+        assistBtn = new RectF();
+    boolean assist;
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
@@ -34,6 +36,7 @@ class TowerScreen {
     TowerScreen(GameView v, Feedback fx) {
         this.v = v;
         this.fx = fx;
+        assist = v.prefs.getBoolean("assist", false);
         restart();
     }
 
@@ -77,6 +80,7 @@ class TowerScreen {
         float cy = top + h * .5f;
         mainBtn.set(w / 2 - 33 * u, cy + 28 * u, w / 2 + 33 * u, cy + 45 * u);
         homeBtn.set(w / 2 - 33 * u, cy + 50 * u, w / 2 + 33 * u, cy + 67 * u);
+        assistBtn.set(w / 2 - 33 * u, cy + 72 * u, w / 2 + 33 * u, cy + 87 * u);
         for (int i = 0; i < 3; i++) {
             float y = top + (38 + i * 25) * u;
             offerCards[i].set(6 * u, y, w - 6 * u, y + 22 * u);
@@ -124,6 +128,10 @@ class TowerScreen {
         if (paused) {
             if (hit(mainBtn, x, y)) paused = false;
             else if (hit(homeBtn, x, y)) v.goHome();
+            else if (hit(assistBtn, x, y)) {
+                assist = !assist;
+                v.prefs.edit().putBoolean("assist", assist).apply();
+            }
             return;
         }
         if (run.phase == Rogue.WON || run.phase == Rogue.LOST) {
@@ -321,6 +329,13 @@ class TowerScreen {
             text(c, "Leaving ends the run", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
             button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
             button(c, homeBtn, "Abandon run", 0xff1e293b, 0xfff87171);
+            button(
+                c,
+                assistBtn,
+                assist ? "Assist: on" : "Assist: off",
+                0xff151c2e,
+                assist ? 0xff4ade80 : 0xff94a3b8
+            );
         }
     }
 
@@ -428,6 +443,22 @@ class TowerScreen {
                 );
                 block(c, bx + (g.px + q[0]) * cell, by + (g.py + q[1]) * cell, cell, col);
             }
+        }
+        if (assist && playing() && popup == 0) {
+            int[] pv = run.preview();
+            String label =
+                pv == null ? "No points here" : pv[0] + " \u00d7 " + pv[1] + " = " + pv[0] * pv[1];
+            p.setColor(0xd0000000);
+            r.set(w / 2 - 25 * u, by + cell * 2.3f, w / 2 + 25 * u, by + cell * 2.3f + 9 * u);
+            c.drawRoundRect(r, 4.5f * u, 4.5f * u, p);
+            text(
+                c,
+                label,
+                w / 2,
+                by + cell * 2.3f + 6.2f * u,
+                4.4f * u,
+                pv == null ? 0xff94a3b8 : 0xff4ade80
+            );
         }
         if (popup > 0) {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;

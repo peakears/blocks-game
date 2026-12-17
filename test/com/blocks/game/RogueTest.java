@@ -37,6 +37,51 @@ public class RogueTest {
         r.startFloor();
     }
 
+    /** Sets up a clear of n rows without dropping the piece yet. */
+    void aim(int n) {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int y = Game.H - n; y < Game.H; y++) for (int x = 0; x < Game.W - 1; x++) g.board[y][
+            x
+        ] = Rogue.RED;
+        g.type = 0;
+        g.rot = 1;
+        g.px = Game.W - 3;
+        g.py = 0;
+        g.events = 0;
+    }
+
+    @Test
+    public void previewMatchesWhatPlacingScores() {
+        for (int n = 1; n <= 4; n++) {
+            r = new Rogue(new Random(1));
+            r.charms.add(Rogue.RED_SCARE);
+            r.charms.add(Rogue.BASEMENT);
+            r.charms.add(Rogue.PURIST);
+            r.g.combo = 2;
+            aim(n);
+            int[] p = r.preview();
+            r.g.hardDrop();
+            r.afterLock();
+            assertEquals(p[0] * p[1], r.score);
+        }
+    }
+
+    @Test
+    public void previewChangesNothing() {
+        aim(2);
+        int[][] before = Game.copy(r.g.board);
+        r.preview();
+        assertArrayEquals(before, r.g.board);
+        assertEquals(0, r.score);
+    }
+
+    @Test
+    public void previewIsEmptyWhenNothingClears() {
+        r.g.board = new int[Game.H][Game.W];
+        assertNull(r.preview());
+    }
+
     @Test
     public void basePoints() {
         clear(1, 1);
