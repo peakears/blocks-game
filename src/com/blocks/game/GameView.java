@@ -5,31 +5,82 @@ import android.content.SharedPreferences;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.view.*;
+import java.util.*;
 
 public class GameView extends View {
+    static final int CLASSIC = 0, SPRINT = 1, BLITZ = 2;
+    static final String[] NAME = {"CLASSIC", "SPRINT", "BLITZ"};
+    static final String[] DESC = {"Survive as long as you can", "Clear 40 lines, fast", "Top score in 2 minutes"};
+    static final String[] KEY = {"best", "best_sprint", "best_blitz"};
+    static final int SPRINT_LINES = 40;
+    static final long BLITZ_MS = 120000;
+    static final int[] COL = {0xff22d3ee,0xfffacc15,0xffc084fc,0xff4ade80,0xfff87171,0xff60a5fa,0xfffb923c};
+    static final int[] BG = {0x0b0f19, 0x0a1420, 0x0a1a1a, 0x101a0d, 0x1c170a, 0x1f0f0b, 0x1e0b16, 0x160b22};
+
     final Game g = new Game();
+    final Feedback fx;
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     final RectF r = new RectF();
-    static final int[] COL = {0xff22d3ee,0xfffacc15,0xffc084fc,0xff4ade80,0xfff87171,0xff60a5fa,0xfffb923c};
-    final RectF pauseBtn = new RectF();
-    boolean paused, started;
-    int ptr = -1, axis, gesturePiece, best;
-    float downX, downY, anchorX, anchorY;
-    long last, downTime;
-    float cell, bx, by, u;
+    final RectF pauseBtn = new RectF(), playBtn = new RectF(), soundBtn = new RectF(), vibeBtn = new RectF();
+    final RectF mainBtn = new RectF(), homeBtn = new RectF();
+    final Random rng = new Random();
+    final ArrayList<float[]> parts = new ArrayList<float[]>(); // x, y, vx, vy, life, color bits
+
+    boolean home = true, paused, finished, won, newBest, sound, vibration;
+    int mode, ptr = -1, axis, gesturePiece;
+    float downX, downY, anchorX, anchorY, slide;
+    long last, downTime, elapsed, endedAt;
+    float cell, bx, by, u, bgR = 0x0b, bgG = 0x0f, bgB = 0x19;
+    float shake, flash, trail, popup;
+    String popText = "", popSub = "";
     int padTop, padBottom;
     SharedPreferences prefs;
 
-    public GameView(Context c) {
+    public GameView(Context c, Feedback fx) {
         super(c);
+        this.fx = fx;
         prefs = c.getSharedPreferences("blocks", 0);
-        best = prefs.getInt("best", 0);
-        setKeepScreenOn(true);
+        sound = prefs.getBoolean("sound", true);
+        vibration = prefs.getBoolean("vibration", true);
+        mode = prefs.getInt("mode", 0);
     }
 
-    public void pause() { if (started && !g.over) paused = true; ptr = -1; save(); }
-    void save() {
-        if (g.score > best) { best = g.score; prefs.edit().putInt("best", best).apply(); }
+    void start() {
+        g.reset();
+        home = paused = finished = won = newBest = false;
+        elapsed = 0; ptr = -1; parts.clear();
+        shake = flash = trail = popup = 0;
+        prefs.edit().putInt("mode", mode).apply();
+        setKeepScreenOn(true);
+    }
+    void goHome() {
+        saveBest();
+        home = true; paused = false; ptr = -1; parts.clear(); shake = flash = trail = popup = 0;
+        setKeepScreenOn(false);
+    }
+    public void pause() {
+        if (!home && !finished) paused = true;
+        ptr = -1; saveBest();
+    }
+    /** Returns true if the back press was handled. */
+    public boolean back() {
+        if (home) return false;
+        if (finished || paused) goHome(); else pause();
+        invalidate();
+        return true;
+    }
+    int best(int m) { return prefs.getInt(KEY[m], 0); }
+    void saveBest() {
+        int b = best(mode);
+        if (mode == SPRINT) {
+            if (finished && won && (b == 0 || elapsed < b)) { prefs.edit().putInt(KEY[mode], (int) elapsed).apply(); newBest = true; }
+        } else if (g.score > b) {
+            prefs.edit().putInt(KEY[mode], g.score).apply(); newBest = true;
+        }
+    }
+    static String time(long ms) {
+        long t = ms / 100;
+        return (t / 600) + ":" + (t / 10 % 60 < 10 ? "0" : "") + (t / 10 % 60) + "." + (t % 10);
     }
 
     void layout() {
@@ -39,6 +90,18 @@ public class GameView extends View {
         cell = Math.min((h - controls - top) / Game.H, w * 0.94f / Game.W);
         bx = (w - cell * Game.W) / 2; by = padTop + top;
         pauseBtn.set(w - 17 * u, padTop + 3 * u, w - 3 * u, padTop + 19 * u);
+        float cy = padTop + h * .46f;
+        playBtn.set(w / 2 - 25 * u, cy + 17 * u, w / 2 + 25 * u, cy + 35 * u);
+        float ty = padTop + h - 24 * u;
+        soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
+        vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
+        mainBtn.set(w / 2 - 33 * u, cy + 24 * u, w / 2 + 33 * u, cy + 42 * u);
+        homeBtn.set(w / 2 - 33 * u, cy + 47 * u, w / 2 + 33 * u, cy + 65 * u);
+    }
+
+    void select(int m) {
+        m = (m + 3) % 3;
+        if (m != mode) { slide = m == (mode + 1) % 3 ? 1 : -1; mode = m; fx.sound(Feedback.ROTATE); }
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -47,15 +110,21 @@ public class GameView extends View {
             if (ptr >= 0 && a == MotionEvent.ACTION_POINTER_DOWN) return true;
             float x = e.getX(idx), y = e.getY(idx);
             ptr = -1;
-            if (!started || g.over || paused) {
-                if (g.over) g.reset();
-                started = true; paused = false; return true;
+            if (home) { ptr = e.getPointerId(idx); downX = x; downY = y; return true; }
+            if (finished) {
+                if (SystemClock.uptimeMillis() - endedAt < 700) return true;
+                if (mainBtn.contains(x, y)) start(); else if (homeBtn.contains(x, y)) goHome();
+                return true;
+            }
+            if (paused) {
+                if (mainBtn.contains(x, y)) paused = false; else if (homeBtn.contains(x, y)) goHome();
+                return true;
             }
             if (pauseBtn.contains(x, y)) { pause(); return true; }
             ptr = e.getPointerId(idx);
             downX = anchorX = x; downY = anchorY = y; axis = 0;
             downTime = SystemClock.uptimeMillis(); gesturePiece = g.pieces;
-        } else if (a == MotionEvent.ACTION_MOVE && ptr >= 0) {
+        } else if (a == MotionEvent.ACTION_MOVE && ptr >= 0 && !home) {
             int i = e.findPointerIndex(ptr);
             if (i >= 0) drag(e.getX(i), e.getY(i));
         } else if (a == MotionEvent.ACTION_CANCEL) {
@@ -63,22 +132,36 @@ public class GameView extends View {
         } else if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP)
                 && ptr >= 0 && e.getPointerId(idx) == ptr) {
             float x = e.getX(idx), y = e.getY(idx);
+            ptr = -1;
+            if (home) { homeTouch(x, y); return true; }
             long t = SystemClock.uptimeMillis() - downTime;
             boolean flick = t < 250 && y - downY > 1.5f * cell && y - downY > 2 * Math.abs(x - downX);
             if (!flick) drag(x, y);
-            if (g.pieces == gesturePiece && !paused && !g.over) {
-                if (flick) { g.hardDrop(); buzz(); }
-                else if (axis == 0 && t < 400) { g.rotate(); buzz(); }
+            if (g.pieces == gesturePiece && !paused && !finished) {
+                if (flick) g.hardDrop();
+                else if (axis == 0 && t < 400) g.rotate();
             }
-            ptr = -1;
         }
         return true;
     }
 
-    void buzz() { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); }
+    void homeTouch(float x, float y) {
+        float dx = x - downX;
+        if (Math.abs(dx) > 10 * u) { select(mode + (dx < 0 ? 1 : -1)); return; }
+        if (Math.abs(y - downY) > 10 * u) return;
+        float cy = playBtn.top - 17 * u;
+        if (playBtn.contains(x, y)) start();
+        else if (soundBtn.contains(x, y)) {
+            sound = !sound; prefs.edit().putBoolean("sound", sound).apply(); fx.sound(Feedback.ROTATE);
+        } else if (vibeBtn.contains(x, y)) {
+            vibration = !vibration; prefs.edit().putBoolean("vibration", vibration).apply(); fx.vibrate(40);
+        } else if (Math.abs(y - cy) < 40 * u) {
+            if (x < 16 * u) select(mode - 1); else if (x > getWidth() - 16 * u) select(mode + 1);
+        }
+    }
 
     void drag(float x, float y) {
-        if (g.pieces != gesturePiece || paused || g.over) return;
+        if (g.pieces != gesturePiece || paused || finished) return;
         if (axis == 0) {
             float dx = Math.abs(x - downX), dy = Math.abs(y - downY);
             if (Math.max(dx, dy) < cell * .4f) return;
@@ -98,7 +181,37 @@ public class GameView extends View {
         }
     }
 
-    void block(Canvas c, int x, int y, int color, boolean ghost) {
+    void handleEvents(long now) {
+        int ev = g.events; g.events = 0;
+        if ((ev & Game.ROTATE) != 0) fx.sound(Feedback.ROTATE);
+        if ((ev & Game.DROP) != 0) { trail = 1; shake = Math.max(shake, .25f); fx.vibrate(25); }
+        if ((ev & Game.CLEAR) != 0) {
+            int n = g.clearedCount;
+            flash = 1;
+            for (int i = 0; i < n; i++) for (int x = 0; x < Game.W; x++) for (int k = 0; k < 6; k++)
+                parts.add(new float[]{x + rng.nextFloat(), g.clearedRows[i] + rng.nextFloat(),
+                    (rng.nextFloat() - .5f) * 16, -rng.nextFloat() * 14 - 2, .6f + rng.nextFloat() * .6f,
+                    Float.intBitsToFloat(COL[g.clearedCells[i][x] - 1])});
+            String[] words = {"", "", "DOUBLE", "TRIPLE", "TETRIS!"};
+            popText = words[n]; popSub = g.combo > 1 ? "COMBO x" + g.combo : "";
+            if (popText.length() == 0) { popText = popSub; popSub = ""; }
+            popup = popText.length() > 0 ? 1 : 0;
+            if (n == 4) { shake = 1; fx.sound(Feedback.TETRIS); fx.vibrate(120); }
+            else { fx.sound(Feedback.CLEAR); fx.vibrate(50); }
+        } else if ((ev & (Game.DROP | Game.LOCK)) != 0) fx.sound(Feedback.DROP);
+        if (!finished) {
+            if (mode == SPRINT && g.lines >= SPRINT_LINES) { finished = won = true; }
+            else if (mode == BLITZ && elapsed >= BLITZ_MS) { elapsed = BLITZ_MS; finished = won = true; }
+            else if (g.over) finished = true;
+            if (finished) {
+                endedAt = now; ptr = -1; saveBest();
+                fx.sound(won ? Feedback.TETRIS : Feedback.OVER);
+                setKeepScreenOn(false);
+            }
+        }
+    }
+
+    void block(Canvas c, float x, float y, int color, boolean ghost) {
         float s = cell * .06f;
         r.set(bx + x * cell + s, by + y * cell + s, bx + (x + 1) * cell - s, by + (y + 1) * cell - s);
         p.setColor(ghost ? (color & 0xffffff) | 0x38000000 : color);
@@ -116,38 +229,123 @@ public class GameView extends View {
         c.drawText(s, x, y, p);
     }
 
+    void button(Canvas c, RectF b, String label, int fill, int color) {
+        p.setColor(fill);
+        c.drawRoundRect(b, 5 * u, 5 * u, p);
+        text(c, label, b.centerX(), b.centerY() + 2.1f * u, 6 * u, color);
+    }
+
+    void drawHome(Canvas c, float dt) {
+        float w = getWidth(), h = getHeight() - padTop - padBottom;
+        slide *= (float) Math.exp(-12 * dt);
+        String title = "BLOCKS";
+        for (int i = 0; i < 6; i++)
+            text(c, title.substring(i, i + 1), w / 2 + (i - 2.5f) * 12.5f * u, padTop + h * .16f, 17 * u, COL[new int[]{0,6,1,3,5,2}[i]]);
+        float cy = padTop + h * .46f, off = slide * 40 * u;
+        p.setColor(0xff151c2e);
+        r.set(w / 2 - 35 * u + off, cy - 40 * u, w / 2 + 35 * u + off, cy + 9 * u);
+        c.drawRoundRect(r, 7 * u, 7 * u, p);
+        float x = w / 2 + off;
+        text(c, NAME[mode], x, cy - 23 * u, 12 * u, 0xffffffff);
+        text(c, DESC[mode], x, cy - 12 * u, 4.6f * u, 0xff94a3b8);
+        int b = best(mode);
+        text(c, "Best  " + (b == 0 ? "--" : mode == SPRINT ? time(b) : "" + b), x, cy, 6 * u, 0xfffacc15);
+        text(c, "<", 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
+        text(c, ">", w - 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
+        for (int i = 0; i < 3; i++) {
+            p.setColor(i == mode ? 0xffe2e8f0 : 0xff334155);
+            c.drawCircle(w / 2 + (i - 1) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
+        }
+        button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
+        button(c, soundBtn, sound ? "Sound on" : "Sound off", 0xff151c2e, sound ? 0xffe2e8f0 : 0xff64748b);
+        button(c, vibeBtn, vibration ? "Vibration on" : "Vibration off", 0xff151c2e, vibration ? 0xffe2e8f0 : 0xff64748b);
+    }
+
     @Override protected void onDraw(Canvas c) {
         layout();
         long now = SystemClock.uptimeMillis();
-        long dt = Math.min(50, now - last); last = now;
-        if (started && !paused && !g.over) {
-            g.tick(dt);
-            if (g.over) save();
+        long ms = Math.min(50, now - last); last = now;
+        float dt = ms / 1000f;
+        if (!home && !paused && !finished) {
+            elapsed += ms;
+            g.tick(ms);
+            handleEvents(now);
         }
-        float w = getWidth();
-        c.drawColor(0xff0b0f19);
-        p.setColor(0xff151c2e);
+        int bg = BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
+        float k = 1 - (float) Math.exp(-3 * dt);
+        bgR += ((bg >> 16 & 255) - bgR) * k; bgG += ((bg >> 8 & 255) - bgG) * k; bgB += ((bg & 255) - bgB) * k;
+        c.drawColor(0xff000000 | (int) bgR << 16 | (int) bgG << 8 | (int) bgB);
+        if (home) { drawHome(c, dt); postInvalidateOnAnimation(); return; }
+
+        c.save();
+        if (shake > .01f && !paused)
+            c.translate((rng.nextFloat() - .5f) * shake * cell * .7f, (rng.nextFloat() - .5f) * shake * cell * .7f);
+        p.setColor(0xa0151c2e);
         r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
         c.drawRect(r, p);
-        p.setColor(0xff1e293b);
+        p.setColor(0x30475569);
         for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++)
             c.drawCircle(bx + (x + .5f) * cell, by + (y + .5f) * cell, cell * .06f, p);
+        if (trail > .01f && g.dropCells != null) {
+            int col = COL[g.dropType] & 0xffffff;
+            for (int[] q : g.dropCells) for (int y = g.dropFrom; y < g.dropTo; y++) {
+                float f = (y - g.dropFrom + 1f) / (g.dropTo - g.dropFrom);
+                p.setColor(col | (int) (110 * f * trail) << 24);
+                r.set(bx + (g.dropX + q[0] + .15f) * cell, by + (y + q[1]) * cell, bx + (g.dropX + q[0] + .85f) * cell, by + (y + q[1] + 1) * cell);
+                c.drawRect(r, p);
+            }
+        }
         for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++)
             if (g.board[y][x] != 0) block(c, x, y, COL[g.board[y][x] - 1], false);
-        if (!g.over) {
+        if (!finished) {
             int gy = g.ghostY();
             for (int[] q : Game.cells(g.type, g.rot)) block(c, g.px + q[0], gy + q[1], COL[g.type], true);
             for (int[] q : Game.cells(g.type, g.rot)) block(c, g.px + q[0], g.py + q[1], COL[g.type], false);
         }
-        float t = padTop;
-        text(c, "SCORE", 14 * u, t + 8 * u, 4 * u, 0xff94a3b8);
-        text(c, "" + g.score, 14 * u, t + 17 * u, 7 * u, 0xffffffff);
-        text(c, "LEVEL", 37 * u, t + 8 * u, 4 * u, 0xff94a3b8);
-        text(c, "" + g.level, 37 * u, t + 17 * u, 7 * u, 0xffffffff);
-        text(c, "NEXT", 61 * u, t + 6 * u, 4 * u, 0xff94a3b8);
+        if (flash > .01f) for (int i = 0; i < g.clearedCount; i++) {
+            p.setColor((int) (200 * flash) << 24 | 0xffffff);
+            r.set(bx, by + g.clearedRows[i] * cell, bx + cell * Game.W, by + (g.clearedRows[i] + 1) * cell);
+            c.drawRect(r, p);
+        }
+        for (Iterator<float[]> it = parts.iterator(); it.hasNext();) {
+            float[] q = it.next();
+            if (!paused) { q[0] += q[2] * dt; q[1] += q[3] * dt; q[3] += 45 * dt; q[4] -= dt; }
+            if (q[4] <= 0) { it.remove(); continue; }
+            int col = Float.floatToRawIntBits(q[5]) & 0xffffff;
+            p.setColor(col | (int) (255 * Math.min(1, q[4] * 2)) << 24);
+            float s = cell * .13f;
+            r.set(bx + q[0] * cell - s, by + q[1] * cell - s, bx + q[0] * cell + s, by + q[1] * cell + s);
+            c.drawRect(r, p);
+        }
+        c.restore();
+        if (!paused) {
+            shake *= (float) Math.exp(-7 * dt); flash *= (float) Math.exp(-9 * dt);
+            trail *= (float) Math.exp(-10 * dt); popup = Math.max(0, popup - dt * .9f);
+        }
+        float w = getWidth(), t = padTop;
+        if (popup > 0 && !finished) {
+            int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
+            float grow = 1 + .5f * (float) Math.pow(popup, 6), py = by + cell * 6 - (1 - popup) * cell * 2;
+            text(c, popText, w / 2, py, 13 * u * grow, al | 0xffffff);
+            if (popSub.length() > 0) text(c, popSub, w / 2, py + 11 * u, 7 * u, al | 0xfacc15);
+        }
+        if (mode == SPRINT) {
+            text(c, "TIME", 14 * u, t + 8 * u, 4 * u, 0xff94a3b8);
+            text(c, time(elapsed), 14 * u, t + 17 * u, 6 * u, 0xffffffff);
+            text(c, "LEFT", 39 * u, t + 8 * u, 4 * u, 0xff94a3b8);
+            text(c, "" + Math.max(0, SPRINT_LINES - g.lines), 39 * u, t + 17 * u, 7 * u, 0xffffffff);
+        } else {
+            text(c, "SCORE", 14 * u, t + 8 * u, 4 * u, 0xff94a3b8);
+            text(c, "" + g.score, 14 * u, t + 17 * u, 6.5f * u, 0xffffffff);
+            text(c, mode == BLITZ ? "TIME" : "LEVEL", 39 * u, t + 8 * u, 4 * u, 0xff94a3b8);
+            long left = BLITZ_MS - elapsed;
+            text(c, mode == BLITZ ? time(left + 99) : "" + g.level, 39 * u, t + 17 * u, 6.5f * u,
+                mode == BLITZ && left < 10000 ? 0xfff87171 : 0xffffffff);
+        }
+        text(c, "NEXT", 66 * u, t + 6 * u, 4 * u, 0xff94a3b8);
         float ns = 3.6f * u;
         for (int[] q : Game.cells(g.next, 0)) {
-            float ox = 61 * u - (g.next < 2 ? 2 : 1.5f) * ns, oy = t + (g.next == 0 ? 6.5f : 9) * u;
+            float ox = 66 * u - (g.next < 2 ? 2 : 1.5f) * ns, oy = t + (g.next == 0 ? 6.5f : 9) * u;
             p.setColor(COL[g.next]);
             r.set(ox + q[0] * ns + 2, oy + q[1] * ns + 2, ox + (q[0] + 1) * ns - 2, oy + (q[1] + 1) * ns - 2);
             c.drawRoundRect(r, ns * .2f, ns * .2f, p);
@@ -156,15 +354,20 @@ public class GameView extends View {
         c.drawRoundRect(pauseBtn, 3 * u, 3 * u, p);
         text(c, "II", pauseBtn.centerX(), pauseBtn.centerY() + 2.2f * u, 6 * u, 0xffe2e8f0);
         text(c, "tap: rotate   drag: move   flick down: drop", w / 2, by + cell * Game.H + 7.5f * u, 3.6f * u, 0xff64748b);
-        if (!started || paused || g.over) {
+        if (paused || finished) {
             p.setColor(0xcc0b0f19);
             r.set(0, 0, w, getHeight());
             c.drawRect(r, p);
-            float cy = getHeight() * .4f;
-            text(c, g.over ? "GAME OVER" : paused ? "PAUSED" : "BLOCKS", w / 2, cy, 15 * u, 0xffffffff);
-            if (g.over) text(c, "Score " + g.score, w / 2, cy + 16 * u, 8 * u, 0xfffacc15);
-            text(c, "Best " + best, w / 2, cy + 29 * u, 6 * u, 0xff94a3b8);
-            text(c, g.over ? "Tap to play again" : paused ? "Tap to resume" : "Tap to play", w / 2, cy + 48 * u, 6 * u, 0xff22d3ee);
+            float cy = mainBtn.top - 24 * u;
+            String head = paused ? "PAUSED" : !won ? "GAME OVER" : mode == BLITZ ? "TIME'S UP" : "FINISHED!";
+            text(c, head, w / 2, cy - 20 * u, 14 * u, 0xffffffff);
+            if (finished) {
+                String res = mode == SPRINT ? (won ? time(elapsed) : g.lines + " / 40 lines") : "Score " + g.score;
+                text(c, res, w / 2, cy, 9 * u, 0xfffacc15);
+                if (newBest) text(c, "New best!", w / 2, cy + 13 * u, 6 * u, 0xff4ade80);
+            }
+            button(c, mainBtn, paused ? "Resume" : "Play again", 0xff4338ca, 0xffffffff);
+            button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
         }
         postInvalidateOnAnimation();
     }
