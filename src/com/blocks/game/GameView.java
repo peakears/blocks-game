@@ -18,7 +18,13 @@ public class GameView extends View {
     static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY", "TOWER" };
     TowerScreen tower;
     LabScreen lab;
-    final RectF labBtn = new RectF();
+    final RectF labBtn = new RectF(),
+        titleArea = new RectF();
+    // dev features are unlocked by tapping the title, like Android's developer options
+    static final int DEV_TAPS = 7;
+    boolean dev;
+    int titleTaps;
+    long lastTitleTap, devToast;
     final RectF towerBtn = new RectF();
     static final String[] DESC = {
         "Survive as long as you can",
@@ -118,11 +124,26 @@ public class GameView extends View {
         if (mode < 0 || mode >= MODES) mode = CLASSIC;
         for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
         gold = prefs.getInt("gold", 0);
+        dev = prefs.getBoolean("dev", false);
         ownsChristmas = prefs.getBoolean("own_christmas", false);
         month = Calendar.getInstance().get(Calendar.MONTH);
         theme = prefs.getInt("theme", 0);
         if (theme < 0 || theme >= themeCards.length || !available(theme)) theme = 0;
         for (int i = 0; i < themeCards.length; i++) themeCards[i] = new RectF();
+    }
+
+    void titleTap() {
+        long now = SystemClock.uptimeMillis();
+        // taps have to come in one quick run
+        if (now - lastTitleTap > 1500) titleTaps = 0;
+        lastTitleTap = now;
+        if (++titleTaps < DEV_TAPS) return;
+        titleTaps = 0;
+        dev = !dev;
+        devToast = now + 2500;
+        prefs.edit().putBoolean("dev", dev).apply();
+        fx.sound(Feedback.FANFARE);
+        fx.vibrate(120);
     }
 
     void startLab() {
@@ -305,10 +326,12 @@ public class GameView extends View {
         towerBtn.set(6 * u, o + 33 * u, w - 6 * u, o + 80 * u);
         playBtn.set(w / 2 - 25 * u, o + 130 * u, w / 2 + 25 * u, o + 147 * u);
         float bottom = padTop + h;
-        float col = (w - 20 * u) / 3;
+        titleArea.set(12 * u, o + 10 * u, w - 12 * u, o + 31 * u);
+        float col = dev ? (w - 20 * u) / 3 : (w - 16 * u) / 2;
         trophyBtn.set(6 * u, bottom - 31 * u, 6 * u + col, bottom - 18 * u);
         themeBtn.set(10 * u + col, bottom - 31 * u, 10 * u + 2 * col, bottom - 18 * u);
-        labBtn.set(14 * u + 2 * col, bottom - 31 * u, w - 6 * u, bottom - 18 * u);
+        if (dev) labBtn.set(14 * u + 2 * col, bottom - 31 * u, w - 6 * u, bottom - 18 * u);
+        else labBtn.set(-1, -1, -1, -1);
         float third = (w - 20 * u) / 3;
         musicBtn.set(6 * u, bottom - 15 * u, 6 * u + third, bottom - 3 * u);
         soundBtn.set(10 * u + third, bottom - 15 * u, 10 * u + 2 * third, bottom - 3 * u);
@@ -441,7 +464,11 @@ public class GameView extends View {
             startTower();
             return;
         }
-        if (labBtn.contains(downX, downY) && labBtn.contains(x, y)) {
+        if (titleArea.contains(downX, downY) && titleArea.contains(x, y)) {
+            titleTap();
+            return;
+        }
+        if (dev && labBtn.contains(downX, downY) && labBtn.contains(x, y)) {
             startLab();
             return;
         }
@@ -1251,7 +1278,15 @@ public class GameView extends View {
         button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
         toggleless(c, trophyBtn, "Trophies", 0xfffacc15);
         toggleless(c, themeBtn, "Themes", 0xffc084fc);
-        toggleless(c, labBtn, "Lab", 0xff4ade80);
+        if (dev) toggleless(c, labBtn, "Lab", 0xff4ade80);
+        if (SystemClock.uptimeMillis() < devToast) text(
+            c,
+            dev ? "Dev mode on" : "Dev mode off",
+            w / 2,
+            o + 32 * u,
+            3.6f * u,
+            0xff4ade80
+        );
         toggle(c, musicBtn, "Music", music);
         toggle(c, soundBtn, "Sound", sound);
         toggle(c, vibeBtn, "Vibrate", vibration);
