@@ -126,6 +126,34 @@ public class GameTest {
         assertEquals(before, g.pieces);
     }
 
+    @Test public void wigglingCannotStallForever() {
+        piece(O, 0, 3, 18);
+        int before = g.pieces;
+        for (int i = 0; i < 40 && g.pieces == before; i++) {
+            g.tick(400);
+            if (g.pieces == before) g.move(i % 2 == 0 ? 1 : -1);
+        }
+        assertEquals(before + 1, g.pieces);
+    }
+    @Test public void allowsFifteenLockResets() {
+        piece(O, 0, 3, 18);
+        int before = g.pieces;
+        for (int i = 0; i < 15; i++) { g.tick(400); g.move(i % 2 == 0 ? 1 : -1); }
+        assertEquals(before, g.pieces);
+        g.tick(400); g.move(-1); g.tick(100);
+        assertEquals(before + 1, g.pieces);
+    }
+    @Test public void fallingToNewRowRestoresLockResets() {
+        g.board[19][4] = 1;
+        piece(O, 0, 3, 17);
+        int before = g.pieces;
+        for (int i = 0; i < 15; i++) { g.tick(400); g.move(0); }
+        g.board[19][4] = 0;
+        g.softDrop();
+        for (int i = 0; i < 15; i++) { g.tick(400); g.move(0); }
+        assertEquals(before, g.pieces);
+    }
+
     // Line clears and scoring
     @Test public void single() { clearRows(1); assertEquals(1, g.lines); assertEquals(100, g.score); }
     @Test public void twoLines() { clearRows(2); assertEquals(2, g.lines); assertEquals(300, g.score); }

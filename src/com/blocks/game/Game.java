@@ -28,6 +28,10 @@ public class Game {
     private final ArrayList<Integer> bag = new ArrayList<Integer>();
     private final Random rng = new Random();
     private long fall, lock;
+    // Moves and rotations can restart the lock delay only this many times per row reached.
+    static final int MAX_LOCK_RESETS = 15;
+    private int lockResets, lowest;
+    private boolean touched;
 
     public Game() { reset(); }
 
@@ -49,6 +53,7 @@ public class Game {
         pieces++;
         type = next; next = draw();
         rot = 0; px = 3; py = 0; fall = lock = 0;
+        lowest = lockResets = 0; touched = false;
         if (!fits(rot, px, py)) over = true;
     }
     public static int[][] cells(int t, int r) {
@@ -69,14 +74,18 @@ public class Game {
     }
     public boolean move(int dx) {
         if (over || !fits(rot, px + dx, py)) return false;
-        px += dx; lock = 0; return true;
+        px += dx; resetLock(); return true;
+    }
+    private void resetLock() {
+        if (!touched) lock = 0;
+        else if (lockResets < MAX_LOCK_RESETS) { lock = 0; lockResets++; }
     }
     public void rotate() {
         if (over) return;
         int r = (rot + 1) % 4;
         int[][] kicks = {{0,0},{-1,0},{1,0},{-2,0},{2,0},{0,-1},{-1,-1},{1,-1},{0,1}};
         for (int[] k : kicks) if (fits(r, px + k[0], py + k[1])) {
-            rot = r; px += k[0]; py += k[1]; lock = 0; events |= ROTATE; return;
+            rot = r; px += k[0]; py += k[1]; resetLock(); events |= ROTATE; return;
         }
     }
     public void softDrop() {
@@ -97,11 +106,15 @@ public class Game {
     }
     public void tick(long ms) {
         if (over) return;
+        if (py > lowest) { lowest = py; lock = 0; lockResets = 0; touched = false; }
         if (fits(rot, px, py + 1)) {
-            lock = 0; fall += ms;
+            // out of resets: the timer keeps running even if the piece is kicked into the air
+            if (touched && lockResets >= MAX_LOCK_RESETS) lock += ms;
+            fall += ms;
             long interval = Math.max(70, (long)(800 * Math.pow(0.84, level - 1)));
             if (fall >= interval) { fall = 0; py++; }
         } else {
+            touched = true;
             lock += ms;
             if (lock >= 500) place();
         }
