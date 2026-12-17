@@ -417,6 +417,11 @@ public class Game implements java.io.Serializable {
         }
     }
 
+    /** Moves the piece back up a row, for the modes where it doesn't fall by itself. */
+    public void lift() {
+        if (!over && fits(rot, px, py - 1)) py--;
+    }
+
     public int ghostY() {
         int y = py;
         while (fits(rot, px, y + 1)) y++;

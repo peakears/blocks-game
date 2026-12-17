@@ -363,7 +363,35 @@ class LabScreen {
         }
     }
 
+    /** With no gravity the piece follows your finger both ways, so it can tuck under overhangs. */
+    void freeDrag(float x, float y) {
+        if (axis == 0) {
+            if (Math.max(Math.abs(x - downX), Math.abs(y - downY)) < cell * .4f) return;
+            axis = 1;
+        }
+        float step = cell * .9f;
+        while (true) {
+            float dx = x - anchorX,
+                dy = y - anchorY;
+            if (Math.abs(dx) >= step && Math.abs(dx) >= Math.abs(dy)) {
+                int d = dx > 0 ? 1 : -1;
+                run.move(d);
+                anchorX += d * step;
+                anchorY = y;
+            } else if (Math.abs(dy) >= cell * 1.1f && Math.abs(dy) > Math.abs(dx)) {
+                if (dy > 0) run.softDrop();
+                else run.lift();
+                anchorY += dy > 0 ? cell : -cell;
+                anchorX = x;
+            } else return;
+        }
+    }
+
     void drag(float x, float y) {
+        if (!run.boss()) {
+            freeDrag(x, y);
+            return;
+        }
         if (axis == 0) {
             float dx = Math.abs(x - downX),
                 dy = Math.abs(y - downY);

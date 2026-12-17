@@ -68,6 +68,30 @@ public class RogueTest {
     }
 
     @Test
+    public void aPieceCanTuckUnderAnOverhang() {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int x = 0; x < 4; x++) g.board[16][x] = 1;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 5;
+        g.py = 0;
+        for (int i = 0; i < 17; i++) g.softDrop();
+        for (int i = 0; i < 8; i++) g.move(-1);
+        assertEquals(-1, g.px);
+        g.hardDrop();
+        assertEquals(2, g.board[19][0]);
+    }
+
+    @Test
+    public void aLoweredPieceCanBeLiftedBackUp() {
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 8;
+        r.g.lift();
+        assertEquals(7, r.g.py);
+    }
+
+    @Test
     public void previewChangesNothing() {
         aim(2);
         int[][] before = Game.copy(r.g.board);
