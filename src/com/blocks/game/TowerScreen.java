@@ -100,7 +100,9 @@ class TowerScreen {
         intro = s.intro;
         seenPhase = run.phase;
         savedAs = fingerprint();
-        paused = !mother;
+        // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
+        run.settle();
+        paused = !mother && run.phase != Rogue.LOST;
         run.brace();
     }
 
@@ -137,6 +139,7 @@ class TowerScreen {
 
     void pause() {
         saveNow();
+        abandonArmed = false;
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) paused = true;
         run.brace();
         ptr = -1;
@@ -336,8 +339,7 @@ class TowerScreen {
             if (placeBtn.contains(x, y)) {
                 undoSnap =
                     run.undoUsed || run.boss() ? null : new Save(run, false, false, false).encode();
-                g.hardDrop();
-                run.afterLock();
+                run.drop();
                 if (run.phase != Rogue.PLAY) undoSnap = null;
             }
             return;
@@ -347,7 +349,7 @@ class TowerScreen {
             run.live() && t < 250 && y - downY > 1.5f * cell && y - downY > 2 * Math.abs(x - downX);
         if (!flick) drag(x, y);
         if (g.pieces != gesturePiece) return;
-        if (flick) g.hardDrop();
+        if (flick) run.drop();
         else if (axis == 0 && t < 400) g.rotate();
     }
 
@@ -470,7 +472,7 @@ class TowerScreen {
             run.news = 0;
         }
         if (playing() && run.boss() && run.mode == Rogue.NOTICE) {
-            int n = (int) ((run.noticeMs + 999) / 1000);
+            int n = (int) ((run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS);
             if (n != lastBeep && n <= 3 && n > 0) fx.sound(Feedback.BEEP);
             lastBeep = n;
         } else lastBeep = 0;
@@ -735,7 +737,7 @@ class TowerScreen {
             c.drawRect(r, p);
             text(c, "EVICTION", w / 2, by + cell * 7.3f, 13 * u, 0xfff87171);
             text(c, "NOTICE", w / 2, by + cell * 9.3f, 13 * u, 0xfff87171);
-            long n = (run.noticeMs + 999) / 1000;
+            long n = (run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS;
             if (n <= 3) text(c, String.valueOf(n), w / 2, by + cell * 12, 16 * u, 0xffffffff);
             text(
                 c,

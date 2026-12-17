@@ -219,6 +219,147 @@ public class RogueTest {
         assertFalse(r.usePower(0));
     }
 
+    /** One drop away from topping out, in the middle of an eviction. */
+    void aboutToTopOut() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int y = 2; y < Game.H; y++) for (int x = 0; x < Game.W - 1; x++) g.board[y][x] = 1;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 3;
+        g.py = 0;
+        g.events = 0;
+    }
+
+    @Test
+    public void aFlickThatTopsYouOutEndsTheRunBeforeItCanBeSaved() {
+        aboutToTopOut();
+        r.drop();
+        Rogue loaded = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertEquals(Rogue.LOST, loaded.phase);
+    }
+
+    @Test
+    public void aDropIsOnlyCountedOnce() {
+        clear(1, 1);
+        int perClear = r.score;
+        r = new Rogue(new Random(1));
+        aim(1);
+        r.drop();
+        r.afterLockKeepingEvents();
+        assertEquals(perClear, r.score);
+        assertEquals(1, r.totalLines);
+    }
+
+    @Test
+    public void aDeadBoardThatWasSavedAsPlayingEndsOnLoad() {
+        aboutToTopOut();
+        r.g.hardDrop();
+        assertTrue(r.g.over);
+        Rogue loaded = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        loaded.settle();
+        assertEquals(Rogue.LOST, loaded.phase);
+    }
+
+    @Test
+    public void settlingAHealthyRunChangesNothing() {
+        r.settle();
+        assertEquals(Rogue.PLAY, r.phase);
+    }
+
+    /** Plays ms of an eviction on a board kept clear, and says whether junk came up. */
+    boolean junkWithin(long ms) {
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 3;
+        r.tick(ms);
+        for (int v : r.g.board[Game.H - 1]) if (v == Rogue.GARBAGE) return true;
+        return false;
+    }
+
+    @Test
+    public void pausingDoesNotResetTheJunkTimer() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        assertFalse(junkWithin(Rogue.FRENZY_JUNK_MS - 1000));
+        r.brace();
+        r.tick(Rogue.NOTICE_MS);
+        assertTrue(junkWithin(1000));
+    }
+
+    @Test
+    public void everyEvictionStartsWithAFullJunkTimer() {
+        boss();
+        r.junkMs = 5;
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        assertEquals(Rogue.FRENZY_JUNK_MS, r.junkMs);
+    }
+
+    /** Sets off a bomb with an O piece at (2, py) and one block at (3, blockRow). */
+    void bombWith(int py, int blockRow) {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        g.board[blockRow][3] = 3;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 2;
+        g.py = py;
+        g.events = 0;
+        r.bag().add(Rogue.BOMB);
+        assertTrue(r.usePower(0));
+        assertTrue(g.fits(g.rot, g.px, g.py));
+    }
+
+    @Test
+    public void bombLeavesThePieceAloneIfNothingLandsOnIt() {
+        bombWith(5, 15);
+        assertEquals(5, r.g.py);
+    }
+
+    @Test
+    public void bombMovesATuckedPieceDownWithItsOverhang() {
+        bombWith(10, 8);
+        assertEquals(12, r.g.py);
+        assertEquals(2, r.g.px);
+        r.g.hardDrop();
+        assertEquals("the overhang is still there", 3, r.g.board[10][3]);
+    }
+
+    @Test
+    public void bombSendsThePieceToTheTopIfItCantMoveDown() {
+        bombWith(18, 16);
+        assertEquals(0, r.g.py);
+        assertEquals(3, r.g.px);
+    }
+
+    @Test
+    public void pausingLateInTheCountdownStartsItOver() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS - 100);
+        r.brace();
+        assertEquals(Rogue.NOTICE_MS, r.noticeMs);
+        r.tick(500);
+        assertFalse(r.live());
+    }
+
+    @Test
+    public void pausingOutsideAnEvictionStartsNoCountdown() {
+        boss();
+        r.brace();
+        assertEquals(Rogue.TURNS, r.mode);
+    }
+
     @Test
     public void previewChangesNothing() {
         aim(2);

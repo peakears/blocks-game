@@ -25,7 +25,9 @@ public class Rogue implements java.io.Serializable {
         STRIKES = 3,
         STUN_PIECES = 5;
     // Three strikes and time unfreezes.
-    static final long NOTICE_MS = 3500,
+    // a beat to read the notice, then 3, 2, 1
+    static final long COUNT_MS = 700,
+        NOTICE_MS = 400 + 3 * COUNT_MS,
         FRENZY_MS = 15000,
         FRENZY_JUNK_MS = 6000;
     static final int FRENZY_LEVEL = 6;
@@ -141,6 +143,16 @@ public class Rogue implements java.io.Serializable {
             for (int y = 0; y < 2; y++) {
                 g.board[y] = new int[Game.W];
                 g.power[y] = new int[Game.W];
+            }
+            // the stack may have dropped onto the piece: keep it tucked if we can, or else
+            // send it back to the top, which the bomb has just emptied
+            if (!g.fits(g.rot, g.px, g.py)) {
+                if (g.fits(g.rot, g.px, g.py + 2)) g.py += 2;
+                else {
+                    g.rot = 0;
+                    g.px = 3;
+                    g.py = 0;
+                }
             }
         }
         bag().remove(slot);
@@ -426,12 +438,13 @@ public class Rogue implements java.io.Serializable {
             mode = NOTICE;
             noticeMs = NOTICE_MS;
             frenzyMs = FRENZY_MS;
+            junkMs = FRENZY_JUNK_MS;
         }
     }
 
     /** Gives the player a countdown before real time starts again, e.g. after a pause. */
     public void brace() {
-        if (!live()) return;
+        if (!boss() || mode == TURNS) return;
         mode = NOTICE;
         noticeMs = NOTICE_MS;
     }
@@ -443,7 +456,6 @@ public class Rogue implements java.io.Serializable {
             noticeMs -= ms;
             if (noticeMs <= 0) {
                 mode = FRENZY;
-                junkMs = FRENZY_JUNK_MS;
                 g.minLevel = FRENZY_LEVEL;
                 counted = g.pieces;
             }
@@ -470,7 +482,7 @@ public class Rogue implements java.io.Serializable {
         }
     }
 
-    private void afterLockKeepingEvents() {
+    void afterLockKeepingEvents() {
         if ((g.events & Game.LOCK) != 0 && counted != g.pieces) {
             counted = g.pieces;
             afterLock();
@@ -478,6 +490,22 @@ public class Rogue implements java.io.Serializable {
     }
 
     private int counted = -1;
+
+    /**
+     * Drops the piece and deals with the result in one step. Doing these separately leaves a
+     * moment where the board is dead but the run still says it's playing, and that can be saved.
+     */
+    public void drop() {
+        if (phase != PLAY || g.over) return;
+        g.hardDrop();
+        counted = g.pieces;
+        afterLock();
+    }
+
+    /** Call on a run that was just loaded: a dead board can't still be in play. */
+    public void settle() {
+        if (phase == PLAY && g.over) lose("You topped out");
+    }
 
     void raiseFloor() {
         raiseFloor(false);
