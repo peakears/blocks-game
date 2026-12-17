@@ -46,6 +46,13 @@ class TowerScreen {
     int seenPhase;
     float downX, downY, anchorX, anchorY, u, cell, bx, by, popup, newsT;
     String newsText = "";
+    /** Boss health last frame, the draining part of the health bar, and the last hit. */
+    int seenHp = -1,
+        hitDamage,
+        hitTier,
+        pulses;
+    float chipHp, hitT;
+    long pulseMs;
     int newsColor, lastBeep;
     String popText = "";
 
@@ -231,6 +238,7 @@ class TowerScreen {
             } else if (v.dev && !run.boss() && hit(skipBtn, x, y)) {
                 // dev shortcut for testing the fight
                 run.floor = Rogue.TARGET.length;
+                run.skipped = true;
                 int[] kit = { Rogue.PURIST, Rogue.DOUBLE_DIP, Rogue.VIOLIN };
                 for (int id : kit) if (!run.has(id) && run.charms.size() < 3) run.charms.add(id);
                 run.startFloor();
@@ -419,6 +427,7 @@ class TowerScreen {
         if (!paused && run.has(Rogue.VIOLIN)) violinMs += ms;
         int ev = run.g.events;
         run.g.events = 0;
+        watchBoss(ms);
         if ((ev & Game.ROTATE) != 0) fx.sound(Feedback.ROTATE);
         if ((ev & Game.CLEAR) != 0) {
             boolean big = run.g.clearedCount == 4;
@@ -438,6 +447,15 @@ class TowerScreen {
         }
         if (run.phase != seenPhase) {
             seenPhase = run.phase;
+            if (
+                (run.phase == Rogue.WON || run.phase == Rogue.LOST) &&
+                !run.skipped &&
+                run.rank() > v.prefs.getInt("best_run_rank", 0)
+            ) v.prefs
+                .edit()
+                .putInt("best_run_rank", run.rank())
+                .putString("best_run", run.describe())
+                .apply();
             if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.prefs
                 .edit()
                 .putInt("runs", v.prefs.getInt("runs", 0) + 1)
@@ -489,6 +507,62 @@ class TowerScreen {
         if (run.has(Rogue.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
         // nothing plays once he's beaten
         fx.music(track, sounding && run.phase != Rogue.WON, speed);
+    }
+
+    static final String[] PRAISE = { "", "GOOD", "GREAT!", "INCREDIBLE!!" };
+    static final int[] PRAISE_COLOR = { 0xffffffff, 0xff4ade80, 0xfffacc15, 0xfff472b6 };
+
+    /** Notices damage to the boss and makes it felt: one buzz for good, two for great, three. */
+    void watchBoss(long ms) {
+        if (!run.boss() || seenHp < 0 || run.hp > seenHp) {
+            seenHp = run.boss() ? run.hp : -1;
+            chipHp = run.hp;
+            hitT = 0;
+            pulses = 0;
+            return;
+        }
+        if (run.hp < seenHp) {
+            hitDamage = seenHp - run.hp;
+            hitTier = Juice.tier(hitDamage, run.maxHp());
+            hitT = 1;
+            pulses = hitTier;
+            pulseMs = 0;
+            shake = Math.max(shake, .45f * hitTier);
+            seenHp = run.hp;
+        }
+        if (paused) return;
+        if (pulses > 0 && (pulseMs -= ms) <= 0) {
+            fx.vibrate(hitTier == Juice.INCREDIBLE ? 90 : 45);
+            pulses--;
+            pulseMs = 170;
+        }
+        // the white part of the bar hangs for a beat, then drains
+        if (hitT < .65f) chipHp += (run.hp - chipHp) * (1 - (float) Math.exp((-6 * ms) / 1000f));
+    }
+
+    void drawHit(Canvas c, float dt) {
+        if (hitT <= 0 || !run.boss()) return;
+        float w = v.getWidth(),
+            age = 1 - hitT;
+        if (hitTier == Juice.INCREDIBLE && age < .25f) {
+            p.setColor(((int) (110 * (1 - age * 4)) << 24) | 0xf472b6);
+            r.set(0, 0, w, v.getHeight());
+            c.drawRect(r, p);
+        }
+        int al = (int) (255 * Math.min(1, hitT * 3)) << 24,
+            color = al | (PRAISE_COLOR[hitTier] & 0xffffff);
+        float pop = 1 + .35f * Math.max(0, 1 - age * 6),
+            y = by + cell * (7.5f - 2.5f * age);
+        text(c, "-" + hitDamage, w / 2, y, (10 + 2.5f * hitTier) * u * pop, color);
+        if (hitTier > 0) text(
+            c,
+            PRAISE[hitTier],
+            w / 2,
+            y + 11 * u,
+            (5.5f + hitTier) * u * pop,
+            color
+        );
+        if (!paused) hitT = Math.max(0, hitT - dt * .6f);
     }
 
     void announce(String s, int color) {
@@ -629,6 +703,17 @@ class TowerScreen {
                 0xfff87171
             );
             bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) run.maxHp(), 0xffef4444);
+            if (chipHp > run.hp + 1) {
+                float full = w * .76f - 6 * u;
+                p.setColor(0xfffde68a);
+                r.set(
+                    6 * u + (full * run.hp) / run.maxHp(),
+                    t + 16 * u,
+                    6 * u + (full * chipHp) / run.maxHp(),
+                    t + 21 * u
+                );
+                c.drawRect(r, p);
+            }
             text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
             if (run.mode != Rogue.TURNS) {
                 bar(
@@ -779,7 +864,8 @@ class TowerScreen {
                 pv == null ? 0xff94a3b8 : 0xff4ade80
             );
         }
-        if (popup > 0) {
+        drawHit(c, dt);
+        if (popup > 0 && !(run.boss() && hitT > 0)) {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
             text(c, popText, w / 2, by + cell * (6 + 2 * popup), 9 * u, al | 0xfacc15);
             if (!paused) popup = Math.max(0, popup - dt * .7f);
@@ -981,41 +1067,79 @@ class TowerScreen {
         button(c, mainBtn, "Start climbing", 0xff4338ca, 0xffffffff);
     }
 
-    void drawEnd(Canvas c) {
+    float stat(Canvas c, float y, String label, String value, int color) {
         float w = v.getWidth();
-        dim(c, phaseMs < 600 ? 0x80000000 : 0xd90b0f19);
+        text(c, label, w / 2, y, 3.2f * u, 0xff64748b);
+        text(c, value, w / 2, y + 6.5f * u, 4.5f * u, color);
+        return y + 16.5f * u;
+    }
+
+    void drawEnd(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        dim(c, phaseMs < 600 ? 0x80000000 : 0xe60b0f19);
         if (phaseMs < 600) return;
-        float y = mainBtn.top;
         if (run.phase == Rogue.WON) {
-            text(c, "THE LANDLORD", w / 2, y - 62 * u, 6 * u, 0xff94a3b8);
-            text(c, "\"...could you ask him", w / 2, y - 45 * u, 5.6f * u, 0xffffffff);
-            text(c, "to turn it down?\"", w / 2, y - 37 * u, 5.6f * u, 0xffffffff);
-            text(c, "You beat the prototype", w / 2, y - 14 * u, 5 * u, 0xff4ade80);
-        } else {
-            text(c, "RUN OVER", w / 2, y - 52 * u, 13 * u, 0xffffffff);
-            text(c, run.lostWhy, w / 2, y - 36 * u, 4.6f * u, 0xfff87171);
+            text(c, "YOU WON", w / 2, t + 26 * u, 13 * u, 0xff4ade80);
             text(
                 c,
-                run.boss()
-                    ? "He had " + run.hp + " HP left"
-                    : "Floor " + (run.floor + 1) + ":  " + run.score + " / " + run.target(),
+                "\"...could you ask him to turn it down?\"",
                 w / 2,
-                y - 22 * u,
-                5 * u,
-                0xff94a3b8
+                t + 39 * u,
+                4 * u,
+                0xffe2e8f0
             );
+        } else {
+            text(c, "RUN OVER", w / 2, t + 26 * u, 13 * u, 0xffffffff);
+            text(c, run.lostWhy, w / 2, t + 39 * u, 4.4f * u, 0xfff87171);
         }
+        p.setColor(0xff151c2e);
+        r.set(8 * u, t + 47 * u, w - 8 * u, mainBtn.top - 6 * u);
+        c.drawRoundRect(r, 5 * u, 5 * u, p);
+        float y = t + 58 * u;
+        String where =
+            run.phase == Rogue.WON
+                ? "Beat the Landlord"
+                : run.boss()
+                  ? "Landlord, " + run.hp + " HP left"
+                  : "Floor " + (run.floor + 1) + ",  " + run.score + " / " + run.target();
+        y = stat(c, y, "YOU GOT TO", where, 0xffffffff);
         String[] move = { "", "Single", "Double", "Triple", "Crescendo" };
-        text(
+        y = stat(
             c,
+            y,
+            "BEST MOVE",
             run.bestMove == 0
-                ? "Best move: we don't have to talk about it"
-                : "Best move: " + move[run.bestLines] + " for " + run.bestMove,
-            w / 2,
-            y - 5 * u,
-            3.8f * u,
+                ? "we don't have to talk about it"
+                : move[run.bestLines] + " for " + run.bestMove,
             0xfffacc15
         );
+        String lines = String.valueOf(run.totalLines);
+        if (run.evictions > 0) lines +=
+            "   \u00b7   survived " +
+            run.evictions +
+            (run.evictions == 1 ? " eviction" : " evictions");
+        y = stat(c, y, "LINES CLEARED", lines, 0xff4ade80);
+        text(c, "CHARMS", w / 2, y, 3.2f * u, 0xff64748b);
+        if (run.charms.isEmpty()) text(
+            c,
+            "none. raw talent",
+            w / 2,
+            y + 7 * u,
+            4.2f * u,
+            0xff94a3b8
+        );
+        else {
+            int n = run.charms.size();
+            for (int i = 0; i < n; i++) text(
+                c,
+                Rogue.ICON[run.charms.get(i)],
+                w / 2 + (i - (n - 1) / 2f) * 12 * u,
+                y + 9 * u,
+                8 * u,
+                0xffffffff
+            );
+        }
         if (phaseMs < 900) return;
         button(c, mainBtn, "Go again", 0xff4338ca, 0xffffffff);
         button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
