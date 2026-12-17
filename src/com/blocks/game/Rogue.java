@@ -8,7 +8,9 @@ public class Rogue {
     public static final int PLAY = 0,
         SHOP = 1,
         WON = 2,
-        LOST = 3;
+        LOST = 3,
+        MAP = 4,
+        RETRY = 5;
 
     // Balance knobs, all in one place for playtesting.
     static final int[] TARGET = { 150, 420, 1050 };
@@ -158,12 +160,121 @@ public class Rogue {
     }
 
     public boolean angry, undoUsed;
+
+    // The tower: each level between the first and the Landlord offers two rooms.
+    public static final int FIGHT = 0,
+        HARD = 1,
+        REST = 2,
+        MYSTERY = 3,
+        MAX_HEARTS = 3;
+    static final float HARD_SCALE = 1.25f;
+    /** Rooms on each level, left and right. -1 where there's no choice. */
+    public final int[][] rooms = new int[TARGET.length][2];
+    /** The room taken on each level so far, or -1. */
+    public final int[] took = new int[TARGET.length];
+    /** What the current floor is: FIGHT or HARD. */
+    public int roomKind = FIGHT;
+    public int hearts = MAX_HEARTS;
+    /** What a rest or mystery room just did, shown until the player moves on. */
+    public String note = "";
     public String lostWhy = "";
     private final Rng rng;
 
     public Rogue(Rng rng) {
         this.rng = rng;
+        for (int[] row : rooms) Arrays.fill(row, -1);
+        Arrays.fill(took, -1);
+        rooms[0][0] = FIGHT;
         startFloor();
+    }
+
+    /** Lays out the rest of the tower the first time it's needed, so it's decided once. */
+    private void buildTower() {
+        if (rooms[1][0] >= 0) return;
+        ArrayList<Integer> extras = new ArrayList<Integer>();
+        extras.add(HARD);
+        extras.add(REST);
+        extras.add(MYSTERY);
+        Collections.shuffle(extras, rng);
+        for (int level = 1; level < rooms.length; level++) {
+            int side = rng.nextInt(2);
+            rooms[level][side] = FIGHT;
+            rooms[level][1 - side] = extras.get(level - 1);
+        }
+    }
+
+    /** What a room promises, for the tower screen. */
+    public static String hint(int kind) {
+        if (kind == FIGHT) return "Fight";
+        if (kind == HARD) return "Tough fight \u00b7 double coins";
+        if (kind == REST) return "Rest \u00b7 +1 heart";
+        return "Mystery \u00b7 ???";
+    }
+
+    public static String icon(int kind) {
+        return kind == FIGHT
+            ? "\ud83d\udc7a"
+            : kind == HARD
+              ? "\ud83d\udc79"
+              : kind == REST
+                ? "\ud83d\udecf"
+                : "\u2753";
+    }
+
+    /** Picks a room on the level you're about to climb to. */
+    public boolean choose(int side) {
+        if (
+            phase != MAP || note.length() > 0 || side < 0 || side > 1 || rooms[floor][side] < 0
+        ) return false;
+        int kind = rooms[floor][side];
+        took[floor] = kind;
+        if (kind == FIGHT || kind == HARD) {
+            roomKind = kind;
+            startFloor();
+        } else if (kind == REST) {
+            if (hearts < MAX_HEARTS) {
+                hearts++;
+                note = "You put your feet up. +1 heart.";
+            } else if (bag().size() < BAG_SIZE) {
+                bag().add(rng.nextInt(POWER_NAME.length));
+                note = "Hearts are full, so someone left you a powerup.";
+            } else {
+                coins += 8;
+                note = "Hearts and bag are full. You found 8 coins in the couch.";
+            }
+        } else mystery();
+        return true;
+    }
+
+    private void mystery() {
+        int roll = rng.nextInt(3);
+        ArrayList<Integer> pool = new ArrayList<Integer>();
+        for (int i = 0; i < NAME.length; i++) if (!has(i)) pool.add(i);
+        if (roll == 1 && bag().size() < BAG_SIZE) {
+            int id = rng.nextInt(POWER_NAME.length);
+            bag().add(id);
+            note = "A stranger hands you a " + POWER_NAME[id] + ".";
+        } else if (roll == 2 && charms.size() < SLOTS && !pool.isEmpty()) {
+            int id = pool.get(rng.nextInt(pool.size()));
+            charms.add(id);
+            note = "Grandma presses a charm into your hand: " + NAME[id] + ".";
+        } else {
+            coins += 12;
+            note = "You find 12 coins behind the radiator.";
+        }
+    }
+
+    /** After a rest or mystery room: on to the next level. */
+    public void proceed() {
+        if (phase != MAP || note.length() == 0) return;
+        note = "";
+        floor++;
+        if (boss()) startFloor();
+    }
+
+    /** After failing a floor with hearts left: the same floor again. */
+    public void retry() {
+        if (phase == RETRY) startFloor();
     }
 
     // Names used in save files. Never change one that has shipped.
@@ -178,13 +289,29 @@ public class Rogue {
         "cheapskate",
     };
     static final String[] POWER_ID = { "reroll", "bomb", "long_boy" };
-    static final String[] PHASE_ID = { "play", "shop", "won", "lost" };
+    static final String[] PHASE_ID = { "play", "shop", "won", "lost", "map", "retry" };
     static final String[] MODE_ID = { "turns", "notice", "frenzy" };
 
     void write(Map<String, Object> m) {
         m.put("phase", PHASE_ID[phase]);
         m.put("floor", floor);
         m.put("coins", coins);
+        Map<String, Object> tw = new LinkedHashMap<String, Object>();
+        tw.put("hearts", hearts);
+        List<Object> rs = new ArrayList<Object>();
+        for (int[] row : rooms) {
+            List<Integer> pair = new ArrayList<Integer>();
+            pair.add(row[0]);
+            pair.add(row[1]);
+            rs.add(pair);
+        }
+        tw.put("rooms", rs);
+        List<Integer> tk = new ArrayList<Integer>();
+        for (int k : took) tk.add(k);
+        tw.put("took", tk);
+        tw.put("roomKind", roomKind);
+        tw.put("note", note);
+        m.put("tower", tw);
         m.put("charms", names(CHARM_ID, charms));
         m.put("offers", names(CHARM_ID, offers));
         m.put("swaps", swaps);
@@ -233,6 +360,25 @@ public class Rogue {
             "no such floor"
         );
         r.coins = Save.Read.num(m, "coins", 0);
+        Map<String, Object> tw = section(m, "tower");
+        r.hearts = Math.max(1, Math.min(MAX_HEARTS, Save.Read.num(tw, "hearts", MAX_HEARTS)));
+        List<?> rs = Save.Read.list(tw, "rooms");
+        for (int i = 0; i < rs.size() && i < r.rooms.length; i++) for (int s = 0; s < 2; s++) {
+            int kind = ((Number) ((List<?>) rs.get(i)).get(s)).intValue();
+            r.rooms[i][s] = kind >= -1 && kind <= MYSTERY ? kind : -1;
+        }
+        List<?> tk = Save.Read.list(tw, "took");
+        for (int i = 0; i < tk.size() && i < r.took.length; i++) r.took[i] = (
+            (Number) tk.get(i)
+        ).intValue();
+        r.roomKind = Save.Read.num(tw, "roomKind", FIGHT) == HARD ? HARD : FIGHT;
+        r.note = Save.Read.str(tw, "note", "");
+        if (
+            r.phase == MAP &&
+            (r.floor < 1 ||
+                r.floor >= TARGET.length ||
+                r.rooms[r.floor][0] + r.rooms[r.floor][1] < 0)
+        ) throw new IllegalArgumentException("no rooms to choose from");
         ids(CHARM_ID, m, "charms", r.charms);
         ids(CHARM_ID, m, "offers", r.offers);
         r.swaps = Save.Read.num(m, "swaps", MAX_SWAPS);
@@ -296,7 +442,9 @@ public class Rogue {
     }
 
     public int target() {
-        return boss() ? maxHp() : Math.round(TARGET[floor] * scale);
+        return boss()
+            ? maxHp()
+            : Math.round(TARGET[floor] * scale * (roomKind == HARD ? HARD_SCALE : 1));
     }
 
     float scale = 1;
@@ -485,13 +633,20 @@ public class Rogue {
     }
 
     void lose(String why) {
-        phase = LOST;
         lostWhy = why;
+        // the Landlord is the last stand; anywhere else, a heart buys another go
+        if (!boss() && hearts > 1) {
+            hearts--;
+            phase = RETRY;
+        } else {
+            if (!boss()) hearts = 0;
+            phase = LOST;
+        }
     }
 
     void winFloor() {
         interest = Math.min(5, coins / 5);
-        payout = PAYOUT + piecesLeft / 3;
+        payout = (PAYOUT + piecesLeft / 3) * (roomKind == HARD ? 2 : 1);
         coins += payout + interest;
         phase = SHOP;
         reroll = START_REROLL;
@@ -533,7 +688,12 @@ public class Rogue {
     public void next() {
         if (phase != SHOP) return;
         floor++;
-        startFloor();
+        if (boss()) {
+            startFloor();
+            return;
+        }
+        buildTower();
+        phase = MAP;
     }
 
     /** The Landlord's side of a placed piece. */

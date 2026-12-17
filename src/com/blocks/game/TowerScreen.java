@@ -28,6 +28,7 @@ class TowerScreen {
     final RectF[] bagSlots = { new RectF(), new RectF(), new RectF() };
     int armedSlot = -1;
     long armedMs;
+    final RectF[] roomBtns = { new RectF(), new RectF() };
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
@@ -104,6 +105,8 @@ class TowerScreen {
         f = f * 31 + run.coins;
         f = f * 31 + run.swaps * 5 + run.bag().size() + run.g.type * 41;
         f = f * 31 + run.mode * 7 + run.strikes;
+        f = f * 31 + run.hearts * 13 + run.roomKind * 3 + run.note.length();
+        for (int k : run.took) f = f * 31 + k;
         f = f * 31 + run.score;
         f = f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
         return f * 31 + (mother ? 1 : 0) + (intro ? 2 : 0) + (gift ? 4 : 0);
@@ -322,6 +325,18 @@ class TowerScreen {
             if (phaseMs > 700 && hit(mainBtn, x, y)) intro = false;
             return;
         }
+        if (run.phase == Rogue.MAP) {
+            if (phaseMs > 400) mapTap(x, y);
+            return;
+        }
+        if (run.phase == Rogue.RETRY) {
+            if (phaseMs > 900 && hit(mainBtn, x, y)) {
+                run.retry();
+                phaseMs = 0;
+                fx.sound(Feedback.CLEAR);
+            }
+            return;
+        }
         if (run.phase == Rogue.SHOP) {
             if (phaseMs > 1500) shopTap(x, y);
             return;
@@ -386,6 +401,24 @@ class TowerScreen {
             bagSlots[i].contains(x, y)
         ) return i;
         return -1;
+    }
+
+    void mapTap(float x, float y) {
+        if (run.note.length() > 0) {
+            if (hit(nextBtn, x, y)) {
+                run.proceed();
+                intro = run.boss();
+                phaseMs = 0;
+                fx.sound(Feedback.CLEAR);
+            }
+            return;
+        }
+        for (int side = 0; side < 2; side++) if (hit(roomBtns[side], x, y) && run.choose(side)) {
+            phaseMs = 0;
+            fx.sound(Feedback.ROTATE);
+            fx.vibrate(30);
+            return;
+        }
     }
 
     void shopTap(float x, float y) {
@@ -565,15 +598,15 @@ class TowerScreen {
             );
             phaseMs = 0;
             ptr = -1;
-            if (run.phase == Rogue.LOST) fx.sound(Feedback.OVER);
+            if (run.phase == Rogue.LOST || run.phase == Rogue.RETRY) fx.sound(Feedback.OVER);
             if (run.phase == Rogue.WON) fx.sound(Feedback.FANFARE);
-            int reached =
-                run.floor + (run.phase == Rogue.PLAY ? 1 : run.phase == Rogue.LOST ? 1 : 2);
+            int reached = run.floor + (run.phase == Rogue.SHOP || run.phase == Rogue.WON ? 2 : 1);
             v.towerReached(Math.min(4, reached));
         }
         boolean sounding =
             playing() ||
             run.phase == Rogue.SHOP ||
+            run.phase == Rogue.MAP ||
             (paused && run.phase == Rogue.PLAY && !intro && !mother && !gift);
         fx.muffle(paused);
         float speed = 1;
@@ -729,6 +762,7 @@ class TowerScreen {
         if (!paused) shownScore = Juice.count(shownScore, run.score, dt);
         // hold on the board for a moment so the winning clear can land
         if (run.phase == Rogue.SHOP && phaseMs > 1300) drawShop(c);
+        else if (run.phase == Rogue.MAP) drawMap(c);
         else {
             c.save();
             if (shake > .01f && !paused) c.translate(
@@ -758,6 +792,7 @@ class TowerScreen {
             text(c, "Three strikes and time unfreezes.", w / 2, y - 7 * u, 4 * u, 0xfff87171);
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
+        if (run.phase == Rogue.RETRY && !paused) drawRetry(c);
         if (run.phase == Rogue.WON || run.phase == Rogue.LOST) drawEnd(c);
         if (
             run.boss() && run.mode == Rogue.NOTICE && run.phase == Rogue.PLAY && !paused && !intro
@@ -901,7 +936,7 @@ class TowerScreen {
                     0xffe2e8f0
                 );
             }
-            // strikes, on the right of the charm row
+            // strikes, on the right of the charm row (hearts take their place on puzzle floors)
             for (int i = 0; i < Rogue.STRIKES; i++) text(
                 c,
                 "✕",
@@ -937,6 +972,7 @@ class TowerScreen {
                 run.piecesLeft <= 5 ? 0xfff87171 : 0xff94a3b8
             );
         }
+        if (!run.boss() && run.phase != Rogue.WON) drawHearts(c, w, t);
         int shown = run.boss() ? 1 : 3;
         float ns = 2.7f * u;
         text(c, "NEXT", w - 11 * u, t + 19.5f * u, 3.2f * u, 0xff94a3b8);
@@ -1041,6 +1077,161 @@ class TowerScreen {
                 run.undoUsed ? "Used" : "Undo",
                 0xff151c2e,
                 canUndo() ? 0xffe2e8f0 : 0xff475569
+            );
+        }
+    }
+
+    /** Hearts for the run, on the right of the charm row. */
+    void drawHearts(Canvas c, float w, float t) {
+        drawHeartsAt(c, 5 * u, t + 9.5f * u);
+    }
+
+    void drawHeartsAt(Canvas c, float x, float y) {
+        for (int i = 0; i < Rogue.MAX_HEARTS; i++) text(
+            c,
+            "\u2665",
+            x + i * 6.5f * u,
+            y,
+            5.4f * u,
+            i < run.hearts ? 0xfff43f5e : 0xff3a2330
+        );
+    }
+
+    void drawRetry(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        dim(c, 0xe60b0f19);
+        text(c, run.lostWhy.toUpperCase(), w / 2, t + 52 * u, 5 * u, 0xff94a3b8);
+        text(c, "YOU LOST A HEART", w / 2, t + 68 * u, 8.5f * u, 0xfff43f5e);
+        drawHeartsAt(c, w / 2 - 6.5f * u, t + 82 * u);
+        text(
+            c,
+            run.hearts == 1 ? "One heart left. Make it count." : run.hearts + " hearts left.",
+            w / 2,
+            t + 96 * u,
+            4.4f * u,
+            0xffe2e8f0
+        );
+        text(c, "Same floor, fresh pieces.", w / 2, t + 104 * u, 3.8f * u, 0xff94a3b8);
+        button(c, mainBtn, "Try again", 0xff9f1239, 0xffffffff);
+    }
+
+    /** The tower from the side, climbed from the bottom. Cleared floors go dark. */
+    void drawMap(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        text(
+            c,
+            run.note.length() > 0 ? "TOWER" : "CHOOSE A ROOM",
+            w * .4f,
+            t + 12 * u,
+            6.4f * u,
+            0xffffffff
+        );
+        drawHeartsAt(c, w * .4f - 6.5f * u, t + 19.5f * u);
+        float left = 7 * u,
+            right = w - 7 * u,
+            band = 33 * u,
+            top = t + 24 * u;
+        // roof: the Landlord
+        p.setColor(0xff3b0d14);
+        r.set(left, top, right, top + band - 3 * u);
+        c.drawRoundRect(r, 4 * u, 4 * u, p);
+        text(c, "\uD83D\uDC54", left + 12 * u, top + 20 * u, 11 * u, 0xffffffff);
+        text(c, "THE LANDLORD", w / 2 + 8 * u, top + 15 * u, 5.4f * u, 0xfff87171);
+        text(c, run.maxHp() + " health", w / 2 + 8 * u, top + 23 * u, 3.4f * u, 0xff94a3b8);
+        for (int level = Rogue.TARGET.length - 1; level >= 0; level--) {
+            float y = top + band * (Rogue.TARGET.length - level);
+            r.set(left, y, right, y + band - 3 * u);
+            boolean cleared = level < run.floor,
+                current = level == run.floor;
+            p.setColor(cleared ? 0xff080a10 : current ? 0xff1e1b4b : 0xff151c2e);
+            c.drawRoundRect(r, 4 * u, 4 * u, p);
+            if (cleared) {
+                int kind = run.took[level] < 0 ? Rogue.FIGHT : run.took[level];
+                text(c, Rogue.icon(kind), left + 12 * u, y + 19 * u, 9 * u, 0x55ffffff);
+                text(
+                    c,
+                    "Floor " + (level + 1) + " \u00b7 cleared",
+                    w / 2 + 8 * u,
+                    y + 14 * u,
+                    4 * u,
+                    0xff475569
+                );
+            } else if (current) {
+                float rw = (right - left - 9 * u) / 2;
+                for (int side = 0; side < 2; side++) {
+                    RectF b = roomBtns[side];
+                    b.set(
+                        left + 3 * u + side * (rw + 3 * u),
+                        y + 2 * u,
+                        left + 3 * u + side * (rw + 3 * u) + rw,
+                        y + band - 6 * u
+                    );
+                    int kind = run.rooms[level][side];
+                    boolean live = run.note.length() == 0;
+                    p.setColor(
+                        !live
+                            ? 0xff151c2e
+                            : kind == Rogue.HARD
+                              ? 0xff4c0519
+                              : kind == Rogue.REST
+                                ? 0xff052e2b
+                                : kind == Rogue.MYSTERY
+                                  ? 0xff2e1065
+                                  : 0xff1e293b
+                    );
+                    c.drawRoundRect(b, 3 * u, 3 * u, p);
+                    text(
+                        c,
+                        Rogue.icon(kind),
+                        b.centerX(),
+                        b.top + 10 * u,
+                        8 * u,
+                        live ? 0xffffffff : 0x55ffffff
+                    );
+                    String[] lines = Rogue.hint(kind).split(" \u00b7 ");
+                    for (int i = 0; i < lines.length; i++) text(
+                        c,
+                        lines[i],
+                        b.centerX(),
+                        b.top + (17.5f + i * 4.6f) * u,
+                        3.1f * u,
+                        live ? (i == 0 ? 0xffe2e8f0 : 0xfffacc15) : 0xff64748b
+                    );
+                }
+            } else {
+                text(c, "Floor " + (level + 1), left + 18 * u, y + 19 * u, 4.4f * u, 0xff64748b);
+                for (int i = 0; i < 4; i++) {
+                    p.setColor(0xfffbbf24 & 0x80ffffff);
+                    r.set(w / 2 + (2 + i * 9) * u, y + 11 * u, w / 2 + (7 + i * 9) * u, y + 20 * u);
+                    c.drawRoundRect(r, u, u, p);
+                }
+            }
+        }
+        float y = top + band * (Rogue.TARGET.length + 1);
+        p.setColor(0xff0f172a);
+        r.set(left - 3 * u, y, right + 3 * u, y + 3 * u);
+        c.drawRect(r, p);
+        text(c, run.coins + " coins", w / 2, y + 12 * u, 4.6f * u, 0xfffacc15);
+        if (run.note.length() > 0) {
+            p.setColor(0xff0b0f19);
+            r.set(left, top + band * 1.2f, right, top + band * 3.6f);
+            c.drawRoundRect(r, 4 * u, 4 * u, p);
+            String say = run.note;
+            int cut = say.length() > 30 ? say.lastIndexOf(' ', 30) : -1;
+            float ny = top + band * 2.4f;
+            if (cut < 0) text(c, say, w / 2, ny, 4.4f * u, 0xffe2e8f0);
+            else {
+                text(c, say.substring(0, cut), w / 2, ny - 3 * u, 4.4f * u, 0xffe2e8f0);
+                text(c, say.substring(cut + 1), w / 2, ny + 4 * u, 4.4f * u, 0xffe2e8f0);
+            }
+            button(
+                c,
+                nextBtn,
+                run.floor == Rogue.TARGET.length - 1 ? "To the roof" : "Climb",
+                0xff4338ca,
+                0xffffffff
             );
         }
     }

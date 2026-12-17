@@ -299,11 +299,55 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "angry bag bestLines bestMove charms coins counted evictions floor frenzyMs g hp interest junkMs lastFired lastMult lastPoints lostWhy mode news noticeMs offers payout phase piecesLeft rentIn rentPaid reroll rng scale score skipped strikes stun swaps totalLines undoUsed"
+            "angry bag bestLines bestMove charms coins counted evictions floor frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score skipped strikes stun swaps took totalLines undoUsed"
         );
         fields(
             Lab.class,
             "angry board coins combo deck draw fall floor hand hp last lock lostWhy nextUid offers phase piecesLeft px py rentMs resets rng rot scale score sel sock uid undoUsed"
         );
+    }
+
+    @Test
+    public void theTowerMapAndHeartsComeBack() {
+        Rogue r = new Rogue(new Rng(4));
+        r.winFloor();
+        r.next();
+        r.hearts = 2;
+        r.rooms[1][0] = Rogue.REST;
+        r.rooms[1][1] = Rogue.FIGHT;
+        r.choose(0);
+        Rogue back = roundTrip(r);
+        assertEquals(Rogue.MAP, back.phase);
+        assertEquals(1, back.floor);
+        assertEquals(3, back.hearts);
+        assertEquals(r.note, back.note);
+        assertArrayEquals(r.rooms[1], back.rooms[1]);
+        assertArrayEquals(r.rooms[2], back.rooms[2]);
+        assertArrayEquals(r.took, back.took);
+        back.proceed();
+        assertEquals(2, back.floor);
+    }
+
+    @Test
+    public void aRetryScreenComesBack() {
+        Rogue r = new Rogue(new Rng(4));
+        r.lose("Out of pieces");
+        Rogue back = roundTrip(r);
+        assertEquals(Rogue.RETRY, back.phase);
+        assertEquals(2, back.hearts);
+        back.retry();
+        assertEquals(Rogue.PLAY, back.phase);
+    }
+
+    @Test
+    public void aSaveWithNoTowerStillLoads() {
+        String json = new Save(new Rogue(new Rng(4)), false, false, false).encode();
+        int from = json.indexOf("\"tower\":"),
+            to = json.indexOf("\"charms\":");
+        String old = json.substring(0, from) + json.substring(to);
+        assertFalse(old.contains("\"tower\":{"));
+        Rogue back = (Rogue) Save.decode(old, Rogue.class).run;
+        assertEquals(Rogue.MAX_HEARTS, back.hearts);
+        assertEquals(Rogue.FIGHT, back.rooms[0][0]);
     }
 }

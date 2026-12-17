@@ -517,6 +517,7 @@ public class RogueTest {
 
     @Test
     public void runningOutOfPiecesEndsTheRun() {
+        r.hearts = 1;
         r.piecesLeft = 1;
         r.g.events = 0;
         r.g.hardDrop();
@@ -534,6 +535,7 @@ public class RogueTest {
 
     @Test
     public void toppingOutEndsTheRun() {
+        r.hearts = 1;
         r.g.over = true;
         r.g.events = Game.LOCK;
         r.afterLock();
@@ -597,6 +599,9 @@ public class RogueTest {
         clear(4, 1);
         r.g.board[19][0] = 3;
         r.next();
+        assertEquals(Rogue.MAP, r.phase);
+        r.choose(fightSide());
+        assertEquals(Rogue.PLAY, r.phase);
         assertEquals(1, r.floor);
         assertEquals(0, r.score);
         assertEquals(0, r.g.stackHeight());
@@ -787,5 +792,124 @@ public class RogueTest {
         r.g.board[0][0] = 1;
         r.raiseFloor();
         assertEquals(Rogue.LOST, r.phase);
+    }
+
+    int fightSide() {
+        return r.rooms[r.floor][0] == Rogue.FIGHT ? 0 : 1;
+    }
+
+    void toTheMap() {
+        r.winFloor();
+        r.next();
+    }
+
+    @Test
+    public void failingAFloorCostsAHeartAndOffersARetry() {
+        r.piecesLeft = 1;
+        r.g.events = 0;
+        r.g.hardDrop();
+        r.afterLock();
+        assertEquals(Rogue.RETRY, r.phase);
+        assertEquals(2, r.hearts);
+        r.coins = 9;
+        r.retry();
+        assertEquals(Rogue.PLAY, r.phase);
+        assertEquals(0, r.floor);
+        assertEquals(0, r.score);
+        assertEquals(9, r.coins);
+    }
+
+    @Test
+    public void theLastHeartEndsTheRun() {
+        for (int i = 0; i < Rogue.MAX_HEARTS; i++) {
+            r.lose("Out of pieces");
+            if (r.phase == Rogue.RETRY) r.retry();
+        }
+        assertEquals(Rogue.LOST, r.phase);
+        assertEquals(0, r.hearts);
+    }
+
+    @Test
+    public void theLandlordDoesNotGetARetry() {
+        r.floor = Rogue.TARGET.length;
+        r.startFloor();
+        r.lose("You topped out");
+        assertEquals(Rogue.LOST, r.phase);
+    }
+
+    @Test
+    public void everyLevelAfterTheFirstHasAFightAndSomethingElse() {
+        toTheMap();
+        assertEquals(Rogue.MAP, r.phase);
+        for (int level = 1; level < Rogue.TARGET.length; level++) {
+            int a = r.rooms[level][0],
+                b = r.rooms[level][1];
+            assertTrue(a == Rogue.FIGHT || b == Rogue.FIGHT);
+            assertTrue(a != b && a >= 0 && b >= 0);
+        }
+        assertNotEquals(r.rooms[1][0] + r.rooms[1][1], r.rooms[2][0] + r.rooms[2][1]);
+    }
+
+    @Test
+    public void aToughFightIsBiggerAndPaysDouble() {
+        toTheMap();
+        int base = r.target();
+        r.roomKind = Rogue.HARD;
+        assertEquals(Math.round(base * Rogue.HARD_SCALE), r.target());
+        r.coins = 0;
+        r.piecesLeft = 0;
+        r.winFloor();
+        assertEquals(Rogue.PAYOUT * 2, r.coins);
+    }
+
+    @Test
+    public void restGivesAHeartThenMovesOn() {
+        toTheMap();
+        r.rooms[1][0] = Rogue.REST;
+        r.rooms[1][1] = Rogue.FIGHT;
+        r.hearts = 2;
+        assertTrue(r.choose(0));
+        assertEquals(3, r.hearts);
+        assertEquals(Rogue.MAP, r.phase);
+        assertFalse(r.choose(1));
+        r.proceed();
+        assertEquals(2, r.floor);
+        assertEquals(Rogue.MAP, r.phase);
+    }
+
+    @Test
+    public void restWithFullHeartsGivesSomethingElse() {
+        toTheMap();
+        r.rooms[1][0] = Rogue.REST;
+        r.bag().clear();
+        r.choose(0);
+        assertEquals(Rogue.MAX_HEARTS, r.hearts);
+        assertEquals(1, r.bag().size());
+    }
+
+    @Test
+    public void skippingToTheLandlordStartsHim() {
+        toTheMap();
+        r.rooms[1][0] = Rogue.MYSTERY;
+        r.choose(0);
+        r.proceed();
+        r.rooms[2][0] = Rogue.REST;
+        r.choose(0);
+        r.proceed();
+        assertTrue(r.boss());
+        assertEquals(Rogue.PLAY, r.phase);
+    }
+
+    @Test
+    public void aMysteryRoomAlwaysGivesSomething() {
+        for (int seed = 0; seed < 30; seed++) {
+            r = new Rogue(new Rng(seed));
+            toTheMap();
+            r.rooms[1][0] = Rogue.MYSTERY;
+            int coins = r.coins;
+            r.choose(0);
+            assertTrue(r.note.length() > 0);
+            assertTrue(r.coins > coins || r.bag().size() > 0 || r.charms.size() > 0);
+        }
     }
 }
