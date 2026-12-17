@@ -41,6 +41,12 @@ npm run format
 - [x] Home screen
 - [x] Modes: Sprint, Blitz
 - [ ] Modes: Daily, Zen
+- [x] 8-bit music, danger mode, 3-2-1-GO countdown
+- [ ] Living home screen (drifting pieces or an attract mode)
+- [ ] Squishy pieces that squash on landing and tilt when dragged
+- [ ] Escalating combo sounds
+- [ ] Game over animation (stack crumbles, score counts up)
+- [ ] New high score celebration
 - [ ] Achievements, themes, stats
 - [ ] Roguelike mode with perks
 - [ ] Experiments: power-ups, gravity flip, boss fights

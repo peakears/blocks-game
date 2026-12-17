@@ -6,7 +6,11 @@ public interface Feedback {
         DROP = 1,
         CLEAR = 2,
         TETRIS = 3,
-        OVER = 4;
+        OVER = 4,
+        BEEP = 5,
+        GO = 6;
     void sound(int id);
     void vibrate(int ms);
+    /** Called every frame; speed is a playback rate multiplier. */
+    void music(boolean playing, float speed);
 }

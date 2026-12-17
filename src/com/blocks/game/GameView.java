@@ -35,6 +35,7 @@ public class GameView extends View {
     final RectF pauseBtn = new RectF(),
         playBtn = new RectF(),
         soundBtn = new RectF(),
+        musicBtn = new RectF(),
         vibeBtn = new RectF();
     final RectF mainBtn = new RectF(),
         homeBtn = new RectF();
@@ -47,7 +48,10 @@ public class GameView extends View {
         won,
         newBest,
         sound,
-        vibration;
+        vibration,
+        music,
+        danger;
+    long countdown, goFlash, heartbeat;
     int mode,
         ptr = -1,
         axis,
@@ -73,6 +77,7 @@ public class GameView extends View {
         prefs = c.getSharedPreferences("blocks", 0);
         sound = prefs.getBoolean("sound", true);
         vibration = prefs.getBoolean("vibration", true);
+        music = prefs.getBoolean("music", true);
         mode = prefs.getInt("mode", 0);
     }
 
@@ -80,6 +85,10 @@ public class GameView extends View {
         g.reset();
         home = paused = finished = won = newBest = false;
         elapsed = 0;
+        countdown = 3000;
+        goFlash = heartbeat = 0;
+        danger = false;
+        fx.sound(Feedback.BEEP);
         ptr = -1;
         parts.clear();
         shake = flash = trail = popup = 0;
@@ -150,6 +159,7 @@ public class GameView extends View {
         float cy = padTop + h * .46f;
         playBtn.set(w / 2 - 25 * u, cy + 17 * u, w / 2 + 25 * u, cy + 35 * u);
         float ty = padTop + h - 24 * u;
+        musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
         soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
         vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
         mainBtn.set(w / 2 - 33 * u, cy + 24 * u, w / 2 + 33 * u, cy + 42 * u);
@@ -195,6 +205,7 @@ public class GameView extends View {
                 pause();
                 return true;
             }
+            if (countdown > 0) return true;
             ptr = e.getPointerId(idx);
             downX = anchorX = x;
             downY = anchorY = y;
@@ -243,6 +254,9 @@ public class GameView extends View {
             sound = !sound;
             prefs.edit().putBoolean("sound", sound).apply();
             fx.sound(Feedback.ROTATE);
+        } else if (musicBtn.contains(x, y)) {
+            music = !music;
+            prefs.edit().putBoolean("music", music).apply();
         } else if (vibeBtn.contains(x, y)) {
             vibration = !vibration;
             prefs.edit().putBoolean("vibration", vibration).apply();
@@ -337,6 +351,31 @@ public class GameView extends View {
         }
     }
 
+    int stackHeight() {
+        for (int y = 0; y < Game.H; y++) for (int v : g.board[y]) if (v != 0) return Game.H - y;
+        return 0;
+    }
+
+    void updateDanger(long ms) {
+        int height = stackHeight();
+        // separate on/off thresholds so it doesn't flicker at the boundary
+        if (height >= 15) danger = true;
+        else if (height <= 12) danger = false;
+        if (!danger || finished) {
+            heartbeat = 0;
+            return;
+        }
+        long before = heartbeat;
+        heartbeat += ms;
+        if (before == 0) fx.vibrate(30);
+        else if (before < 180 && heartbeat >= 180) fx.vibrate(45);
+        if (heartbeat >= 900) heartbeat = 0;
+    }
+
+    float musicSpeed() {
+        return Math.min(1.3f, 1 + 0.03f * (g.level - 1)) + (danger ? 0.15f : 0);
+    }
+
     void block(Canvas c, float x, float y, int color, boolean ghost) {
         float s = cell * .06f;
         r.set(
@@ -414,6 +453,13 @@ public class GameView extends View {
         );
         button(
             c,
+            musicBtn,
+            music ? "Music on" : "Music off",
+            0xff151c2e,
+            music ? 0xffe2e8f0 : 0xff64748b
+        );
+        button(
+            c,
             vibeBtn,
             vibration ? "Vibration on" : "Vibration off",
             0xff151c2e,
@@ -429,10 +475,22 @@ public class GameView extends View {
         last = now;
         float dt = ms / 1000f;
         if (!home && !paused && !finished) {
-            elapsed += ms;
-            g.tick(ms);
-            handleEvents(now);
+            if (countdown > 0) {
+                long before = countdown;
+                countdown = Math.max(0, countdown - ms);
+                if (countdown == 0) {
+                    goFlash = 700;
+                    fx.sound(Feedback.GO);
+                } else if ((before - 1) / 1000 != (countdown - 1) / 1000) fx.sound(Feedback.BEEP);
+            } else {
+                goFlash = Math.max(0, goFlash - ms);
+                elapsed += ms;
+                g.tick(ms);
+                handleEvents(now);
+                updateDanger(ms);
+            }
         }
+        fx.music(!home && !paused && !finished && countdown == 0, musicSpeed());
         int bg = BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
         float k = 1 - (float) Math.exp(-3 * dt);
         bgR += (((bg >> 16) & 255) - bgR) * k;
@@ -527,6 +585,38 @@ public class GameView extends View {
         }
         float w = getWidth(),
             t = padTop;
+        if (danger && !finished && !paused) {
+            float beat = 0.5f + 0.5f * (float) Math.cos((heartbeat / 900f) * 2 * Math.PI);
+            float h = getHeight(),
+                band = 1.3f * u;
+            for (int i = 0; i < 8; i++) {
+                p.setColor(((int) ((35 + 110 * beat) * (1 - i / 8f)) << 24) | 0xef4444);
+                float a = i * band,
+                    b = a + band;
+                r.set(a, a, w - a, b);
+                c.drawRect(r, p);
+                r.set(a, h - b, w - a, h - a);
+                c.drawRect(r, p);
+                r.set(a, b, b, h - b);
+                c.drawRect(r, p);
+                r.set(w - b, b, w - a, h - b);
+                c.drawRect(r, p);
+            }
+        }
+        if (!paused && !finished && (countdown > 0 || goFlash > 0)) {
+            float frac = countdown > 0 ? ((countdown - 1) % 1000) / 1000f : goFlash / 700f;
+            String label = countdown > 0 ? "" + (countdown + 999) / 1000 : "GO!";
+            int alpha = (int) (255 * Math.min(1, frac * 3)) << 24;
+            float size = (countdown > 0 ? 38 : 32) * u * (1 + 0.35f * frac * frac * frac);
+            text(
+                c,
+                label,
+                w / 2,
+                by + cell * 10,
+                size,
+                alpha | (countdown > 0 ? 0xffffff : 0x4ade80)
+            );
+        }
         if (popup > 0 && !finished) {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
             float grow = 1 + .5f * (float) Math.pow(popup, 6),
