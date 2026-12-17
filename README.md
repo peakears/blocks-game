@@ -1,57 +1,67 @@
 # Blocks
 
-A small Tetris-style game for Android (7.0+), written in plain Java with no dependencies.
+A falling block game for Android, with a roguelike mode called **Grieg Tower**.
 
-## Controls
+_Climb a tower. Make the music stop._
 
-- Tap: rotate
-- Drag left/right: move
-- Drag down slowly: soft drop
-- Flick down: hard drop
+Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 
-## Build
+## Download
+
+**[Get the latest APK](https://github.com/peakears/blocks-game/releases/latest)**, then open `Blocks.apk` on your phone. Android will ask you to allow installs from your browser the first time.
+
+## What's in it
+
+- **Grieg Tower** (prototype): beat score targets, buy Charms that multiply your points, then fight a boss
+- **Classic**: survive as long as you can
+- **Sprint**: clear 40 lines, fast
+- **Blitz**: top score in 2 minutes
+- **Party**: powerups, some of which are traps
+- Achievements, including a few secret ones
+- Unlockable and seasonal themes, and gold to spend on them
+- 8-bit music, sound effects and haptics
+
+## In progress
+
+- **Lab**: an experiment where you customize your pieces with bombs, multipliers and extra squares ([#20](https://github.com/peakears/blocks-game/pull/20))
+- **Assist mode**: see what a placement will score before you make it ([#19](https://github.com/peakears/blocks-game/pull/19))
+
+## How to play
+
+|             | Quick play and boss floors | Tower puzzle floors |
+| ----------- | -------------------------- | ------------------- |
+| Rotate      | Tap                        | Tap                 |
+| Move        | Drag left or right         | Drag left or right  |
+| Soft drop   | Drag down slowly           | No gravity          |
+| Place piece | Flick down to hard drop    | Press **Place**     |
+
+## Docs
+
+- [Roadmap](docs/roadmap.md)
+- [Grieg Tower design](docs/design.md)
+- [Story](docs/story.md) (spoilers)
+
+## Development
 
 On Ubuntu 24.04:
 
 ```sh
+# build (writes build/Blocks.apk)
 sudo apt install default-jdk aapt apksigner zipalign dalvik-exchange android-framework-res libandroid-23-java
 ./build.sh
-```
 
-The APK is written to `build/Blocks.apk`. A signing key is generated on first build and is git-ignored.
-To update an existing install, sign with the same key: `KEYSTORE=/path/to/key.jks ./build.sh`.
-
-## Test
-
-```sh
-sudo apt install default-jdk junit4
+# unit tests
+sudo apt install junit4
 ./test.sh
-```
 
-## Format
-
-```sh
+# format
 npm ci
 npm run format
 ```
 
-## Roadmap
+A signing key is generated on the first build and is git-ignored. To update an existing install, sign with the same key: `KEYSTORE=/path/to/key.jks ./build.sh`.
 
-- [x] Effects: line-clear particles, screen shake, combo popups, haptics, sound
-- [x] Home screen
-- [x] Modes: Sprint, Blitz
-- [ ] Modes: Daily, Zen
-- [x] 8-bit music, danger mode, 3-2-1-GO countdown
-- [ ] Living home screen (drifting pieces or an attract mode)
-- [ ] Squishy pieces that squash on landing and tilt when dragged
-- [ ] Escalating combo sounds
-- [x] Game over animation (stack crumbles, score counts up, awards)
-- [x] New high score celebration
-- [x] Achievements, unlockable themes, all-time stats
-- [ ] Roguelike mode with perks
-- [x] Party mode with powerups (numbers live in `Powerups.java`)
-- [x] Party mode gags: four-leaf clover, disco, 64-bit mode, Grieg
-- [ ] Experiments: gravity flip, boss fights
+Releases are handled by [release-please](https://github.com/googleapis/release-please). Use [conventional commits](https://www.conventionalcommits.org/), then merge the release PR to publish a signed APK.
 
 ## Support
 
