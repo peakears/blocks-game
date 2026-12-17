@@ -11,14 +11,16 @@ public class GameView extends View {
 
     static final int CLASSIC = 0,
         SPRINT = 1,
-        BLITZ = 2;
-    static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ" };
+        BLITZ = 2,
+        PARTY = 3;
+    static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY" };
     static final String[] DESC = {
         "Survive as long as you can",
         "Clear 40 lines, fast",
         "Top score in 2 minutes",
+        "Powerups. Some are traps",
     };
-    static final String[] KEY = { "best", "best_sprint", "best_blitz" };
+    static final String[] KEY = { "best", "best_sprint", "best_blitz", "best_party" };
     static final int SPRINT_LINES = 40;
     static final long BLITZ_MS = 120000;
     static final int[] COL = {
@@ -51,7 +53,8 @@ public class GameView extends View {
         vibration,
         music,
         danger;
-    long countdown, goFlash, heartbeat;
+    long countdown, goFlash, heartbeat, rewind;
+    static final long REWIND_ANIM_MS = 1800;
     int mode,
         ptr = -1,
         axis,
@@ -82,7 +85,9 @@ public class GameView extends View {
     }
 
     void start() {
+        g.party = mode == PARTY;
         g.reset();
+        rewind = 0;
         home = paused = finished = won = newBest = false;
         elapsed = 0;
         countdown = 3000;
@@ -167,9 +172,9 @@ public class GameView extends View {
     }
 
     void select(int m) {
-        m = (m + 3) % 3;
+        m = (m + 4) % 4;
         if (m != mode) {
-            slide = m == (mode + 1) % 3 ? 1 : -1;
+            slide = m == (mode + 1) % 4 ? 1 : -1;
             mode = m;
             fx.sound(Feedback.ROTATE);
         }
@@ -205,7 +210,7 @@ public class GameView extends View {
                 pause();
                 return true;
             }
-            if (countdown > 0) return true;
+            if (countdown > 0 || rewind > 0) return true;
             ptr = e.getPointerId(idx);
             downX = anchorX = x;
             downY = anchorY = y;
@@ -279,7 +284,7 @@ public class GameView extends View {
             float step = cell * .9f;
             while (Math.abs(x - anchorX) >= step) {
                 int d = x > anchorX ? 1 : -1;
-                g.move(d);
+                g.move(g.butterMs > 0 ? -d : d);
                 anchorX += d * step;
             }
         } else {
@@ -296,6 +301,16 @@ public class GameView extends View {
     void handleEvents(long now) {
         int ev = g.events;
         g.events = 0;
+        for (int[] b : g.blasted)
+            for (int k = 0; k < 8; k++) parts.add(new float[] {
+                b[0] + rng.nextFloat(),
+                b[1] + rng.nextFloat(),
+                (rng.nextFloat() - .5f) * 18,
+                -rng.nextFloat() * 16 - 2,
+                .6f + rng.nextFloat() * .6f,
+                Float.intBitsToFloat(COL[b[2] - 1]),
+            });
+        g.blasted.clear();
         if ((ev & Game.ROTATE) != 0) fx.sound(Feedback.ROTATE);
         if ((ev & Game.DROP) != 0) {
             trail = 1;
@@ -334,6 +349,18 @@ public class GameView extends View {
                 fx.vibrate(50);
             }
         } else if ((ev & (Game.DROP | Game.LOCK)) != 0) fx.sound(Feedback.DROP);
+        if (!g.fired.isEmpty()) {
+            int id = g.fired.get(g.fired.size() - 1);
+            popText = Powerups.NAME[id];
+            popSub = Powerups.ICON[id];
+            popup = 1;
+            shake = Math.max(shake, .8f);
+            fx.sound(Feedback.TETRIS);
+            fx.vibrate(120);
+            if (g.fired.contains(Powerups.REWIND) && !g.rewindFrames.isEmpty()) rewind =
+                REWIND_ANIM_MS;
+            g.fired.clear();
+        }
         if (!finished) {
             if (mode == SPRINT && g.lines >= SPRINT_LINES) {
                 finished = won = true;
@@ -393,6 +420,25 @@ public class GameView extends View {
         }
     }
 
+    void icon(Canvas c, int x, int y, int id) {
+        text(
+            c,
+            Powerups.ICON[id],
+            bx + (x + .5f) * cell,
+            by + (y + .78f) * cell,
+            cell * .72f,
+            0xffffffff
+        );
+    }
+
+    String status() {
+        String s = g.shield ? Powerups.ICON[Powerups.SECOND_WIND] + "  " : "";
+        if (g.freezeMs > 0) s += Powerups.ICON[Powerups.FREEZE] + " " + (g.freezeMs + 999) / 1000;
+        if (g.butterMs > 0) s +=
+            Powerups.ICON[Powerups.BUTTERFINGERS] + " " + (g.butterMs + 999) / 1000;
+        return s.trim();
+    }
+
     void text(Canvas c, String s, float x, float y, float size, int color) {
         p.setColor(color);
         p.setTextSize(size);
@@ -439,9 +485,9 @@ public class GameView extends View {
         );
         text(c, "<", 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
         text(c, ">", w - 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             p.setColor(i == mode ? 0xffe2e8f0 : 0xff334155);
-            c.drawCircle(w / 2 + (i - 1) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
+            c.drawCircle(w / 2 + (i - 1.5f) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
         }
         button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
         button(
@@ -482,6 +528,8 @@ public class GameView extends View {
                     goFlash = 700;
                     fx.sound(Feedback.GO);
                 } else if ((before - 1) / 1000 != (countdown - 1) / 1000) fx.sound(Feedback.BEEP);
+            } else if (rewind > 0) {
+                rewind = Math.max(0, rewind - ms);
             } else {
                 goFlash = Math.max(0, goFlash - ms);
                 elapsed += ms;
@@ -533,15 +581,38 @@ public class GameView extends View {
                     c.drawRect(r, p);
                 }
         }
-        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) if (
-            g.board[y][x] != 0
-        ) block(c, x, y, COL[g.board[y][x] - 1], false);
-        if (!finished) {
+        int[][] shown = g.board;
+        if (rewind > 0 && !g.rewindFrames.isEmpty()) {
+            int last = g.rewindFrames.size() - 1;
+            shown = g.rewindFrames.get((int) ((1 - rewind / (float) REWIND_ANIM_MS) * last));
+        }
+        for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) if (shown[y][x] != 0) {
+            block(c, x, y, COL[shown[y][x] - 1], false);
+            if (rewind == 0 && g.power[y][x] != 0) icon(c, x, y, g.power[y][x] - 1);
+        }
+        if (rewind > 0) {
+            p.setColor(0x30ffffff);
+            for (int i = 0; i < 24; i++) {
+                float ly = by + (((i + (rewind % 300) / 300f) * Game.H) / 24f) * cell;
+                r.set(bx, ly, bx + cell * Game.W, ly + cell * .12f);
+                c.drawRect(r, p);
+            }
+        }
+        if (g.freezeMs > 0 || g.butterMs > 0) {
+            p.setColor(g.freezeMs > 0 ? 0x2a7dd3fc : 0x28fde047);
+            r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
+            c.drawRect(r, p);
+        }
+        if (!finished && rewind == 0) {
             int gy = g.ghostY();
             for (int[] q : Game.cells(g.type, g.rot))
                 block(c, g.px + q[0], gy + q[1], COL[g.type], true);
             for (int[] q : Game.cells(g.type, g.rot))
                 block(c, g.px + q[0], g.py + q[1], COL[g.type], false);
+            if (g.piecePower >= 0) {
+                int[] q = Game.cells(g.type, g.rot)[g.pieceCell];
+                icon(c, g.px + q[0], g.py + q[1], g.piecePower);
+            }
         }
         if (flash > .01f) for (int i = 0; i < g.clearedCount; i++) {
             p.setColor(((int) (200 * flash) << 24) | 0xffffff);
@@ -664,10 +735,27 @@ public class GameView extends View {
             );
             c.drawRoundRect(r, ns * .2f, ns * .2f, p);
         }
+        if (g.nextPower >= 0) text(
+            c,
+            Powerups.ICON[g.nextPower],
+            74.5f * u,
+            t + 15.5f * u,
+            6 * u,
+            0xffffffff
+        );
         p.setColor(0xff1e293b);
         c.drawRoundRect(pauseBtn, 3 * u, 3 * u, p);
         text(c, "II", pauseBtn.centerX(), pauseBtn.centerY() + 2.2f * u, 6 * u, 0xffe2e8f0);
-        text(
+        String status = mode == PARTY ? status() : "";
+        if (status.length() > 0) text(
+            c,
+            status,
+            w / 2,
+            by + cell * Game.H + 8.5f * u,
+            6 * u,
+            0xffffffff
+        );
+        else text(
             c,
             "tap: rotate   drag: move   flick down: drop",
             w / 2,

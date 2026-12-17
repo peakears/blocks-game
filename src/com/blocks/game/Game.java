@@ -64,7 +64,26 @@ public class Game {
     public static final int LOCK = 1,
         DROP = 2,
         CLEAR = 4,
-        ROTATE = 8;
+        ROTATE = 8,
+        POWER = 16;
+
+    // Party mode. power[][] holds powerup id + 1 for board cells that carry one.
+    public boolean party, shield;
+    public int[][] power = new int[H][W];
+    public int piecePower = -1,
+        pieceCell,
+        nextPower = -1,
+        nextCell;
+    public long clock, freezeMs, butterMs;
+    int longLeft, sincePower;
+    final ArrayList<Integer> queued = new ArrayList<Integer>();
+    /** Powerups that went off, and blocks they destroyed ({x, y, color}), for the view. */
+    public final ArrayList<Integer> fired = new ArrayList<Integer>();
+    public final ArrayList<int[]> blasted = new ArrayList<int[]>();
+    public final ArrayList<int[][]> rewindFrames = new ArrayList<int[][]>();
+    final ArrayList<int[][][]> history = new ArrayList<int[][][]>();
+    private final ArrayList<int[]> triggered = new ArrayList<int[]>();
+    private long nextSnapshot;
     private final ArrayList<Integer> bag = new ArrayList<Integer>();
     private final Random rng = new Random();
     private long fall, lock;
@@ -83,6 +102,17 @@ public class Game {
         level = 1;
         over = false;
         combo = events = 0;
+        power = new int[H][W];
+        shield = false;
+        clock = freezeMs = butterMs = nextSnapshot = 0;
+        longLeft = sincePower = 0;
+        piecePower = nextPower = -1;
+        queued.clear();
+        fired.clear();
+        blasted.clear();
+        rewindFrames.clear();
+        history.clear();
+        triggered.clear();
         bag.clear();
         next = draw();
         spawn();
@@ -99,14 +129,187 @@ public class Game {
     void spawn() {
         pieces++;
         type = next;
-        next = draw();
+        piecePower = nextPower;
+        pieceCell = nextCell;
+        if (longLeft > 0) {
+            next = 0;
+            longLeft--;
+        } else next = draw();
+        nextPower = party ? rollPower() : -1;
+        nextCell = rng.nextInt(4);
         rot = 0;
         px = 3;
         py = 0;
         fall = lock = 0;
         lowest = lockResets = 0;
         touched = false;
+        if (!fits(rot, px, py) && shield) secondWind();
         if (!fits(rot, px, py)) over = true;
+    }
+
+    int stackHeight() {
+        for (int y = 0; y < H; y++) for (int v : board[y]) if (v != 0) return H - y;
+        return 0;
+    }
+
+    boolean allowed(int id) {
+        if (
+            Powerups.CURSED[id] &&
+            (clock < Powerups.CURSED_NOT_BEFORE_MS || stackHeight() >= Powerups.DANGER_HEIGHT)
+        ) return false;
+        if (Powerups.TIMED[id] && (freezeMs > 0 || butterMs > 0)) return false;
+        if (id == Powerups.SECOND_WIND && shield) return false;
+        if (id == Powerups.REWIND && clock < Powerups.REWIND_SECONDS * 1000L) return false;
+        return true;
+    }
+
+    int rollPower() {
+        sincePower++;
+        if (
+            sincePower < Powerups.GUARANTEED_AFTER && rng.nextDouble() >= Powerups.CHANCE
+        ) return -1;
+        int total = 0;
+        for (int i = 0; i < Powerups.WEIGHT.length; i++) if (allowed(i)) total += Powerups.WEIGHT[
+            i
+        ];
+        int roll = rng.nextInt(total);
+        for (int i = 0; i < Powerups.WEIGHT.length; i++) {
+            if (!allowed(i)) continue;
+            roll -= Powerups.WEIGHT[i];
+            if (roll < 0) {
+                sincePower = 0;
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void blast(int x, int y) {
+        if (board[y][x] == 0) return;
+        blasted.add(new int[] { x, y, board[y][x] });
+        board[y][x] = 0;
+        power[y][x] = 0;
+    }
+
+    private void secondWind() {
+        shield = false;
+        for (int y = 0; y < H / 2; y++) for (int x = 0; x < W; x++) blast(x, y);
+        fired.add(Powerups.SECOND_WIND);
+        events |= POWER;
+    }
+
+    void activate(int id, int x, int y) {
+        // a curse that was fair when it spawned might not be fair now
+        if (
+            Powerups.CURSED[id] &&
+            (clock < Powerups.CURSED_NOT_BEFORE_MS || stackHeight() >= Powerups.DANGER_HEIGHT)
+        ) id = Powerups.BOMB;
+        if (Powerups.TIMED[id] && (freezeMs > 0 || butterMs > 0)) {
+            queued.add(id);
+            return;
+        }
+        fired.add(id);
+        events |= POWER;
+        switch (id) {
+            case Powerups.BOMB:
+                int cx = Math.max(1, Math.min(W - 2, x)),
+                    cy = Math.max(1, Math.min(H - 2, y));
+                for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) blast(cx + i, cy + j);
+                break;
+            case Powerups.LASER:
+                int best = 0,
+                    top = H;
+                for (int i = 0; i < W; i++) for (int j = 0; j < top; j++) if (board[j][i] != 0) {
+                    best = i;
+                    top = j;
+                }
+                for (int j = 0; j < H; j++) blast(best, j);
+                break;
+            case Powerups.FREEZE:
+                freezeMs = Powerups.FREEZE_MS;
+                break;
+            case Powerups.BUTTERFINGERS:
+                butterMs = Powerups.BUTTERFINGERS_MS;
+                break;
+            case Powerups.LONG_BOYS:
+                next = 0;
+                longLeft = Powerups.LONG_BOYS_COUNT - 1;
+                break;
+            case Powerups.SECOND_WIND:
+                shield = true;
+                break;
+            case Powerups.GRAVITY:
+                int n;
+                do {
+                    for (int i = 0; i < W; i++) {
+                        int to = H - 1;
+                        for (int j = H - 1; j >= 0; j--) if (board[j][i] != 0) {
+                            int v = board[j][i],
+                                pw = power[j][i];
+                            board[j][i] = power[j][i] = 0;
+                            board[to][i] = v;
+                            power[to][i] = pw;
+                            to--;
+                        }
+                    }
+                    n = clearFull();
+                    lines += n;
+                    score += 100 * n * level;
+                } while (n > 0);
+                level = 1 + lines / 10;
+                break;
+            case Powerups.REWIND:
+                if (history.isEmpty()) break;
+                rewindFrames.clear();
+                rewindFrames.add(copy(board));
+                for (int i = history.size() - 1; i >= 0; i--) rewindFrames.add(history.get(i)[0]);
+                board = copy(history.get(0)[0]);
+                power = copy(history.get(0)[1]);
+                for (int[] row : power)
+                    for (int i = 0; i < W; i++) if (row[i] == Powerups.REWIND + 1) row[i] = 0;
+                history.clear();
+                triggered.clear();
+                break;
+        }
+    }
+
+    static int[][] copy(int[][] a) {
+        int[][] out = new int[a.length][];
+        for (int i = 0; i < a.length; i++) out[i] = a[i].clone();
+        return out;
+    }
+
+    /** Removes full rows, remembering any powerups that were in them. */
+    int clearFull() {
+        int n = 0;
+        for (int y = H - 1; y >= 0; y--) {
+            boolean full = true;
+            for (int v : board[y])
+                if (v == 0) {
+                    full = false;
+                    break;
+                }
+            if (full) {
+                if (n < 4) {
+                    clearedRows[n] = y;
+                    clearedCells[n] = board[y].clone();
+                }
+                for (int x = 0; x < W; x++) if (power[y][x] != 0) triggered.add(new int[] {
+                    power[y][x] - 1,
+                    x,
+                    y,
+                });
+                n++;
+            } else if (n > 0) {
+                board[y + n] = board[y].clone();
+                power[y + n] = power[y].clone();
+            }
+        }
+        for (int y = 0; y < n; y++) {
+            board[y] = new int[W];
+            power[y] = new int[W];
+        }
+        return n;
     }
 
     public static int[][] cells(int t, int r) {
@@ -204,6 +407,21 @@ public class Game {
 
     public void tick(long ms) {
         if (over) return;
+        clock += ms;
+        if (party) {
+            freezeMs = Math.max(0, freezeMs - ms);
+            butterMs = Math.max(0, butterMs - ms);
+            if (freezeMs == 0 && butterMs == 0 && !queued.isEmpty()) activate(
+                queued.remove(0),
+                0,
+                0
+            );
+            if (clock >= nextSnapshot) {
+                nextSnapshot = clock + 1000;
+                history.add(new int[][][] { copy(board), copy(power) });
+                if (history.size() > Powerups.REWIND_SECONDS + 1) history.remove(0);
+            }
+        }
         if (py > lowest) {
             lowest = py;
             lock = 0;
@@ -215,6 +433,7 @@ public class Game {
             if (touched && lockResets >= MAX_LOCK_RESETS) lock += ms;
             fall += ms;
             long interval = Math.max(70, (long) (800 * Math.pow(0.84, level - 1)));
+            if (freezeMs > 0) interval *= Powerups.FREEZE_SLOWDOWN;
             if (fall >= interval) {
                 fall = 0;
                 py++;
@@ -228,21 +447,12 @@ public class Game {
 
     void place() {
         for (int[] c : cells(type, rot)) board[py + c[1]][px + c[0]] = type + 1;
-        int n = 0;
-        for (int y = H - 1; y >= 0; y--) {
-            boolean full = true;
-            for (int v : board[y])
-                if (v == 0) {
-                    full = false;
-                    break;
-                }
-            if (full) {
-                clearedRows[n] = y;
-                clearedCells[n] = board[y].clone();
-                n++;
-            } else if (n > 0) board[y + n] = board[y].clone();
+        if (piecePower >= 0) {
+            int[] c = cells(type, rot)[pieceCell];
+            power[py + c[1]][px + c[0]] = piecePower + 1;
         }
-        for (int y = 0; y < n; y++) board[y] = new int[W];
+        triggered.clear();
+        int n = clearFull();
         events |= LOCK;
         if (n > 0) {
             events |= CLEAR;
@@ -254,6 +464,11 @@ public class Game {
         score += pts[n] * level;
         lines += n;
         level = 1 + lines / 10;
+        // powerups can clear more lines, which can set off more powerups
+        while (!triggered.isEmpty()) {
+            int[] t = triggered.remove(0);
+            activate(t[0], t[1], t[2]);
+        }
         spawn();
     }
 }
