@@ -28,7 +28,7 @@ Then Steve sits down on the throne. Hard mode unlocked.
 
 - **Edvard Grieg.** The Mountain King. Plays like a villain, is actually a prisoner. Very tired.
 - **The Janitor.** Came to destroy the tower. Saw the state of the place and felt he had to clean it first. That was decades ago.
-- **The Landlord.** Came to evict Grieg. Discovered how good the rental market was.
+- **The Landlord.** Lived below Grieg and came up to ask him to turn it down. That was 150 years ago. He has knocked every single day, and he raises the floor to get closer to the door. When beaten: "...could you ask him to turn it down?"
 - **The Magician.** Came to make the tower disappear. Will tell you it's going great.
 - **The Referee.** Came to rule the song illegal. Is still reviewing the play.
 - **Sketchy Steve.** No record of him entering. No record of him at all.
