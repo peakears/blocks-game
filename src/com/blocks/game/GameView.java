@@ -14,9 +14,10 @@ public class GameView extends View {
         BLITZ = 2,
         PARTY = 3,
         TOWER = 4,
-        MODES = 5;
+        MODES = 4;
     static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY", "TOWER" };
     TowerScreen tower;
+    final RectF towerBtn = new RectF();
     static final String[] DESC = {
         "Survive as long as you can",
         "Clear 40 lines, fast",
@@ -112,6 +113,7 @@ public class GameView extends View {
         vibration = prefs.getBoolean("vibration", true);
         music = prefs.getBoolean("music", true);
         mode = prefs.getInt("mode", 0);
+        if (mode < 0 || mode >= MODES) mode = CLASSIC;
         for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
         gold = prefs.getInt("gold", 0);
         ownsChristmas = prefs.getBoolean("own_christmas", false);
@@ -121,17 +123,15 @@ public class GameView extends View {
         for (int i = 0; i < themeCards.length; i++) themeCards[i] = new RectF();
     }
 
+    void startTower() {
+        tower = new TowerScreen(this, fx);
+        home = paused = finished = false;
+        ptr = -1;
+        setKeepScreenOn(true);
+    }
+
     void start() {
         if (!home) recordStats(false);
-        if (mode == TOWER) {
-            tower = new TowerScreen(this, fx);
-            home = false;
-            paused = finished = false;
-            ptr = -1;
-            prefs.edit().putInt("mode", mode).apply();
-            setKeepScreenOn(true);
-            return;
-        }
         g.party = mode == PARTY;
         g.reset();
         counted = new int[Achievements.KEY.length];
@@ -281,11 +281,17 @@ public class GameView extends View {
         bx = (w - cell * Game.W) / 2;
         by = padTop + top;
         pauseBtn.set(w - 17 * u, padTop + 3 * u, w - 3 * u, padTop + 19 * u);
-        float cy = padTop + h * .46f;
-        playBtn.set(w / 2 - 25 * u, cy + 17 * u, w / 2 + 25 * u, cy + 35 * u);
-        float ty = padTop + h - 24 * u;
-        trophyBtn.set(6 * u, ty - 38 * u, w / 2 - 2 * u, ty - 23 * u);
-        themeBtn.set(w / 2 + 2 * u, ty - 38 * u, w - 6 * u, ty - 23 * u);
+        float cy = padTop + h * .46f,
+            o = padTop + (Math.max(0, h / u - 185) / 2) * u;
+        towerBtn.set(6 * u, o + 33 * u, w - 6 * u, o + 80 * u);
+        playBtn.set(w / 2 - 25 * u, o + 130 * u, w / 2 + 25 * u, o + 147 * u);
+        float bottom = padTop + h;
+        trophyBtn.set(6 * u, bottom - 31 * u, w / 2 - 2 * u, bottom - 18 * u);
+        themeBtn.set(w / 2 + 2 * u, bottom - 31 * u, w - 6 * u, bottom - 18 * u);
+        float third = (w - 20 * u) / 3;
+        musicBtn.set(6 * u, bottom - 15 * u, 6 * u + third, bottom - 3 * u);
+        soundBtn.set(10 * u + third, bottom - 15 * u, 10 * u + 2 * third, bottom - 3 * u);
+        vibeBtn.set(14 * u + 2 * third, bottom - 15 * u, w - 6 * u, bottom - 3 * u);
         backBtn.set(5 * u, padTop + 9 * u, 22 * u, padTop + 25 * u);
         float cw = (w - 18 * u) / 2;
         for (int i = 0; i < themeCards.length; i++) {
@@ -295,9 +301,7 @@ public class GameView extends View {
         }
         RectF x = themeCards[Gold.CHRISTMAS];
         keepBtn.set(x.right + 6 * u, x.top, w - 6 * u, x.bottom);
-        musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
-        soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
-        vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
+
         float drop = finished ? 20 * u : 0;
         mainBtn.set(w / 2 - 33 * u, cy + 24 * u + drop, w / 2 + 33 * u, cy + 42 * u + drop);
         homeBtn.set(w / 2 - 33 * u, cy + 47 * u + drop, w / 2 + 33 * u, cy + 65 * u + drop);
@@ -408,6 +412,10 @@ public class GameView extends View {
             }
             return;
         }
+        if (towerBtn.contains(downX, downY) && towerBtn.contains(x, y)) {
+            startTower();
+            return;
+        }
         if (trophyBtn.contains(downX, downY) && trophyBtn.contains(x, y)) {
             page = TROPHIES;
             scroll = scrollVel = 0;
@@ -423,7 +431,7 @@ public class GameView extends View {
             return;
         }
         if (Math.abs(y - downY) > 10 * u) return;
-        float cy = playBtn.top - 17 * u;
+        float cy = playBtn.top - 20 * u;
         if (playBtn.contains(x, y)) start();
         else if (soundBtn.contains(x, y)) {
             sound = !sound;
@@ -436,7 +444,7 @@ public class GameView extends View {
             vibration = !vibration;
             prefs.edit().putBoolean("vibration", vibration).apply();
             fx.vibrate(40);
-        } else if (Math.abs(y - cy) < 40 * u) {
+        } else if (Math.abs(y - cy) < 20 * u) {
             if (x < 16 * u) select(mode - 1);
             else if (x > getWidth() - 16 * u) select(mode + 1);
         }
@@ -1137,68 +1145,80 @@ public class GameView extends View {
         );
     }
 
+    void toggle(Canvas c, RectF b, String label, boolean on) {
+        p.setColor(0xff151c2e);
+        c.drawRoundRect(b, 4 * u, 4 * u, p);
+        text(
+            c,
+            label + (on ? " on" : " off"),
+            b.centerX(),
+            b.centerY() + 1.4f * u,
+            3.7f * u,
+            on ? 0xffe2e8f0 : 0xff64748b
+        );
+    }
+
     void drawHome(Canvas c, float dt) {
-        text(c, "\uD83E\uDE99 " + gold, getWidth() / 2, padTop + 10 * u, 4.6f * u, 0xfffacc15);
-        float w = getWidth(),
-            h = getHeight() - padTop - padBottom;
-        slide *= (float) Math.exp(-12 * dt);
+        float w = getWidth();
+        float o = towerBtn.top - 33 * u;
+        text(c, "\uD83E\uDE99 " + gold, w / 2, padTop + 7 * u, 4.2f * u, 0xfffacc15);
         String title = "BLOCKS";
         for (int i = 0; i < 6; i++) text(
             c,
             title.substring(i, i + 1),
-            w / 2 + (i - 2.5f) * 12.5f * u,
-            padTop + h * .16f,
-            17 * u,
+            w / 2 + (i - 2.5f) * 11.5f * u,
+            o + 26 * u,
+            15 * u,
             COL[new int[] { 0, 6, 1, 3, 5, 2 }[i]]
         );
-        float cy = padTop + h * .46f,
-            off = slide * 40 * u;
+        RectF t = towerBtn;
+        p.setColor(0xff7f1d1d);
+        c.drawRoundRect(t, 7 * u, 7 * u, p);
+        p.setColor(0xff210b10);
+        r.set(t.left + u, t.top + u, t.right - u, t.bottom - u);
+        c.drawRoundRect(r, 6.3f * u, 6.3f * u, p);
+        float x = t.centerX();
+        text(c, "\uD83D\uDC51", x, t.top + 13 * u, 9 * u, 0xffffffff);
+        text(c, "GRIEG TOWER", x, t.top + 24.5f * u, 9.5f * u, 0xffffffff);
+        text(c, "In the Hall of the Mountain King", x, t.top + 31 * u, 3.7f * u, 0xfff87171);
+        int floor = best(TOWER);
+        text(
+            c,
+            floor == 0 ? "Climb  >" : "Best: floor " + floor + "   Climb  >",
+            x,
+            t.top + 41 * u,
+            4.6f * u,
+            0xfffacc15
+        );
+        text(c, "QUICK PLAY", w / 2, o + 88 * u, 3.6f * u, 0xff64748b);
+        float off = slide * 40 * u;
         p.setColor(0xff151c2e);
-        r.set(w / 2 - 35 * u + off, cy - 40 * u, w / 2 + 35 * u + off, cy + 9 * u);
-        c.drawRoundRect(r, 7 * u, 7 * u, p);
-        float x = w / 2 + off;
-        text(c, NAME[mode], x, cy - 23 * u, 12 * u, 0xffffffff);
-        text(c, DESC[mode], x, cy - 12 * u, 4.6f * u, 0xff94a3b8);
+        r.set(w / 2 - 35 * u + off, o + 91 * u, w / 2 + 35 * u + off, o + 126 * u);
+        c.drawRoundRect(r, 6 * u, 6 * u, p);
+        x = w / 2 + off;
+        text(c, NAME[mode], x, o + 104 * u, 9 * u, 0xffffffff);
+        text(c, DESC[mode], x, o + 112 * u, 4 * u, 0xff94a3b8);
         int b = best(mode);
         text(
             c,
-            "Best  " +
-                (b == 0 ? "--" : mode == SPRINT ? time(b) : mode == TOWER ? "floor " + b : "" + b),
+            "Best  " + (b == 0 ? "--" : mode == SPRINT ? time(b) : "" + b),
             x,
-            cy,
-            6 * u,
+            o + 120.5f * u,
+            4.8f * u,
             0xfffacc15
         );
-        text(c, "<", 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
-        text(c, ">", w - 8 * u, cy - 12 * u, 13 * u, 0xff64748b);
+        text(c, "<", 8 * u, o + 112 * u, 11 * u, 0xff64748b);
+        text(c, ">", w - 8 * u, o + 112 * u, 11 * u, 0xff64748b);
         for (int i = 0; i < MODES; i++) {
             p.setColor(i == mode ? 0xffe2e8f0 : 0xff334155);
-            c.drawCircle(w / 2 + (i - (MODES - 1) / 2f) * 7 * u, cy + 13.5f * u, 1.7f * u, p);
+            c.drawCircle(w / 2 + (i - (MODES - 1) / 2f) * 6 * u, o + 123.8f * u, u, p);
         }
         button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
-        button(
-            c,
-            soundBtn,
-            sound ? "Sound on" : "Sound off",
-            0xff151c2e,
-            sound ? 0xffe2e8f0 : 0xff64748b
-        );
         button(c, trophyBtn, "Trophies", 0xff151c2e, 0xfffacc15);
         button(c, themeBtn, "Themes", 0xff151c2e, 0xffc084fc);
-        button(
-            c,
-            musicBtn,
-            music ? "Music on" : "Music off",
-            0xff151c2e,
-            music ? 0xffe2e8f0 : 0xff64748b
-        );
-        button(
-            c,
-            vibeBtn,
-            vibration ? "Vibration on" : "Vibration off",
-            0xff151c2e,
-            vibration ? 0xffe2e8f0 : 0xff64748b
-        );
+        toggle(c, musicBtn, "Music", music);
+        toggle(c, soundBtn, "Sound", sound);
+        toggle(c, vibeBtn, "Vibrate", vibration);
     }
 
     @Override
