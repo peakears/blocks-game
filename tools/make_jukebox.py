@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Renders the unlockable jukebox versions of Korobeiniki (traditional, 19th c.) as ogg files."""
-import math, random, struct, subprocess, tempfile, wave
+"""Renders the unlockable jukebox versions of Korobeiniki (traditional, 19th c.) as wav files."""
+import math, random, struct, wave
 R, SHIFT = 22050, 5
 S = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "G#": 8, "A": 9, "B": 11}
 def freq(note, octave=0):
@@ -70,12 +70,9 @@ def render(name, bpm, style):
         for i in range(n):
             out[i] += random.uniform(-1, 1) * 0.012
             if random.random() < 0.0004: out[i] += random.uniform(-0.2, 0.2)
-    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-        with wave.open(tmp.name, "wb") as w:
-            w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
-            w.writeframes(struct.pack(f"<{n}h", *(int(max(-1, min(1, x)) * 32767) for x in out)))
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, "-c:a", "libvorbis",
-                        "-q:a", "3", f"res/raw/{name}.ogg"], check=True)
+    with wave.open(f"res/raw/{name}.wav", "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
+        w.writeframes(struct.pack(f"<{n}h", *(int(max(-1, min(1, x)) * 32767) for x in out)))
     print(name, f"{n / R:.1f}s")
 
 render("music_box", 104, "box")

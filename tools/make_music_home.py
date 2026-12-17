@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Renders res/raw/music_home.ogg: "The Climb", the original home screen theme for Blocks."""
-import math, struct, subprocess, tempfile, wave
+"""Renders res/raw/music_home.wav: "The Climb", the original home screen theme for Blocks."""
+import math, struct, wave
 R, BPM = 22050, 96
 S = {"C": 0, "C#": 1, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "Bb": 10, "B": 11}
 def freq(note):
@@ -41,10 +41,7 @@ for bar, name in enumerate(chords):
     add(t0 + 4, 4, freq(fifth + "2"), 0.13, tri, 0.95, 0.5)
     for k, x in enumerate([r, third, fifth, third] * 2):
         add(t0 + k, 1, freq(x + "4"), 0.028, square, 0.6, 3)
-with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-    with wave.open(tmp.name, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
-        w.writeframes(struct.pack(f"<{n}h", *(int(max(-1, min(1, x)) * 32767) for x in out)))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp.name, "-c:a", "libvorbis",
-                    "-q:a", "3", "res/raw/music_home.ogg"], check=True)
+with wave.open("res/raw/music_home.wav", "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(R)
+    w.writeframes(struct.pack(f"<{n}h", *(int(max(-1, min(1, x)) * 32767) for x in out)))
 print(f"{n / R:.1f}s")
