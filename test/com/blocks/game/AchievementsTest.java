@@ -71,6 +71,20 @@ public class AchievementsTest {
     }
 
     @Test
+    public void secretsStartLockedAndUnlockFromTheirStat() {
+        int secrets = 0;
+        for (Achievement a : ALL) {
+            if (!a.secret) continue;
+            secrets++;
+            int[] s = new int[KEY.length];
+            assertFalse(a.done(s));
+            s[a.stat] = 1;
+            assertTrue(a.done(s));
+        }
+        assertEquals(3, secrets);
+    }
+
+    @Test
     public void snapshotReadsTheGame() {
         Game g = new Game();
         g.lines = 7;

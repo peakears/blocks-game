@@ -166,6 +166,11 @@ public class GameView extends View {
         }
     }
 
+    void bumpStat(int stat) {
+        stats[stat]++;
+        prefs.edit().putInt(Achievements.KEY[stat], stats[stat]).apply();
+    }
+
     void towerReached(int floor) {
         if (floor > best(TOWER)) prefs.edit().putInt(KEY[TOWER], floor).apply();
     }
@@ -255,11 +260,11 @@ public class GameView extends View {
         float ty = padTop + h - 24 * u;
         trophyBtn.set(6 * u, ty - 38 * u, w / 2 - 2 * u, ty - 23 * u);
         themeBtn.set(w / 2 + 2 * u, ty - 38 * u, w - 6 * u, ty - 23 * u);
-        backBtn.set(3 * u, padTop + 3 * u, 25 * u, padTop + 17 * u);
+        backBtn.set(5 * u, padTop + 9 * u, 22 * u, padTop + 25 * u);
         float cw = (w - 18 * u) / 2;
         for (int i = 0; i < themeCards.length; i++) {
             float l = 6 * u + (i % 2) * (cw + 6 * u),
-                tt = padTop + (25 + (i / 2) * 52) * u;
+                tt = padTop + (32 + (i / 2) * 51) * u;
             themeCards[i].set(l, tt, l + cw, tt + 47 * u);
         }
         musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
@@ -295,7 +300,9 @@ public class GameView extends View {
             if (home) {
                 ptr = e.getPointerId(idx);
                 downX = x;
-                downY = y;
+                downY = scrollY = y;
+                scrollVel = 0;
+                downTime = SystemClock.uptimeMillis();
                 return true;
             }
             if (finished) {
@@ -323,6 +330,16 @@ public class GameView extends View {
         } else if (a == MotionEvent.ACTION_MOVE && ptr >= 0 && !home) {
             int i = e.findPointerIndex(ptr);
             if (i >= 0) drag(e.getX(i), e.getY(i));
+        } else if (a == MotionEvent.ACTION_MOVE && ptr >= 0 && page == TROPHIES) {
+            int i = e.findPointerIndex(ptr);
+            if (i >= 0) {
+                float y = e.getY(i);
+                long now = SystemClock.uptimeMillis();
+                scroll = Math.max(0, Math.min(maxScroll(), scroll + scrollY - y));
+                scrollVel = ((scrollY - y) * 1000f) / Math.max(16, now - downTime);
+                downTime = now;
+                scrollY = y;
+            }
         } else if (a == MotionEvent.ACTION_CANCEL) {
             ptr = -1;
         } else if (
@@ -364,6 +381,7 @@ public class GameView extends View {
         }
         if (trophyBtn.contains(downX, downY) && trophyBtn.contains(x, y)) {
             page = TROPHIES;
+            scroll = scrollVel = 0;
             return;
         }
         if (themeBtn.contains(downX, downY) && themeBtn.contains(x, y)) {
@@ -834,11 +852,108 @@ public class GameView extends View {
         text(c, label, b.centerX(), b.centerY() + 2.1f * u, 6 * u, color);
     }
 
-    void drawTrophies(Canvas c) {
+    static final String[] TROPHY_ICON = {
+        "\uD83C\uDFAE",
+        "\u26A1",
+        "\uD83C\uDF89",
+        "\uD83C\uDF40",
+        "\uD83D\uDC51",
+        "\uD83D\uDD25",
+        "\u2615",
+        "\uD83D\uDD17",
+        "\uD83D\uDCA8",
+        "\uD83C\uDF73",
+        "\uD83D\uDECB",
+        "\uD83E\uDD2B",
+        "\uD83E\uDEA6",
+        "\uD83D\uDEA8",
+    };
+    float scroll, scrollVel, scrollY;
+
+    float maxScroll() {
+        float content = (44 + Achievements.ALL.length * 30 + 6) * u;
+        return Math.max(0, content - (getHeight() - padTop - padBottom));
+    }
+
+    void textLeft(Canvas c, String s, float x, float y, float size, int color) {
+        p.setColor(color);
+        p.setTextSize(size);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setFakeBoldText(true);
+        c.drawText(s, x, y, p);
+    }
+
+    void drawTrophies(Canvas c, float dt) {
         float w = getWidth(),
             top = padTop;
+        if (ptr < 0) {
+            scroll += scrollVel * dt;
+            scrollVel *= (float) Math.exp(-4 * dt);
+        }
+        scroll = Math.max(0, Math.min(maxScroll(), scroll));
+        int row = 0;
+        // unlocked first, then the rest in their usual order
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < Achievements.ALL.length; i++) {
+            Achievements.Achievement a = Achievements.ALL[i];
+            boolean done = a.done(stats);
+            if (done != (pass == 0)) continue;
+            float y = top + (44 + row++ * 30) * u - scroll;
+            if (y > getHeight() || y + 27 * u < 0) continue;
+            p.setColor(done ? 0xff2b2410 : 0xff151c2e);
+            r.set(5 * u, y, w - 5 * u, y + 27 * u);
+            c.drawRoundRect(r, 4 * u, 4 * u, p);
+            p.setColor(done ? 0xff4a3b0c : 0xff1e293b);
+            c.drawCircle(17 * u, y + 13.5f * u, 8.5f * u, p);
+            boolean hidden = a.secret && !done;
+            text(c, hidden ? "\u2753" : TROPHY_ICON[i], 17 * u, y + 16.3f * u, 8 * u, 0xffffffff);
+            float l = 30 * u,
+                right = w - 10 * u;
+            textLeft(
+                c,
+                hidden ? "???" : a.title,
+                l,
+                y + 9 * u,
+                5 * u,
+                done ? 0xfffacc15 : 0xffffffff
+            );
+            textLeft(
+                c,
+                hidden ? "Secret achievement" : a.desc,
+                l,
+                y + 15.5f * u,
+                3.5f * u,
+                0xff94a3b8
+            );
+            if (a.theme >= 0) textLeft(
+                c,
+                "Reward: " + Achievements.THEMES[a.theme].name + " theme",
+                l,
+                y + 20.3f * u,
+                3 * u,
+                0xffc084fc
+            );
+            if (hidden) continue;
+            int have = Math.min(stats[a.stat], a.target);
+            float end = right - 19 * u;
+            p.setColor(0xff0b0f19);
+            r.set(l, y + 22.2f * u, end, y + 24.2f * u);
+            c.drawRoundRect(r, u, u, p);
+            if (have > 0) {
+                p.setColor(done ? 0xfffacc15 : 0xff6366f1);
+                r.set(l, y + 22.2f * u, l + ((end - l) * have) / a.target, y + 24.2f * u);
+                c.drawRoundRect(r, u, u, p);
+            }
+            p.setTextSize(3 * u);
+            p.setTextAlign(Paint.Align.RIGHT);
+            p.setColor(done ? 0xfffacc15 : 0xff94a3b8);
+            c.drawText(done ? "Done" : have + "/" + a.target, right, y + 24.4f * u, p);
+        }
+        // header is drawn last so cards scroll underneath it
+        p.setColor(0xff000000 | ((int) bgR << 16) | ((int) bgG << 8) | (int) bgB);
+        r.set(0, 0, w, top + 41 * u);
+        c.drawRect(r, p);
         button(c, backBtn, "<", 0xff1e293b, 0xffe2e8f0);
-        text(c, "TROPHIES", w / 2, top + 13 * u, 9 * u, 0xffffffff);
+        text(c, "TROPHIES", w / 2, backBtn.centerY() + 3 * u, 8 * u, 0xffffffff);
         text(
             c,
             stats[Achievements.LINES] +
@@ -848,31 +963,16 @@ public class GameView extends View {
                 stats[Achievements.GAMES] +
                 " games",
             w / 2,
-            top + 24 * u,
+            top + 35 * u,
             4 * u,
             0xff94a3b8
         );
-        for (int i = 0; i < Achievements.ALL.length; i++) {
-            Achievements.Achievement a = Achievements.ALL[i];
-            float y = top + (28.5f + i * 14.1f) * u;
-            boolean done = a.done(stats);
-            p.setColor(done ? 0xff1f2a1c : 0xff151c2e);
-            r.set(5 * u, y, w - 5 * u, y + 12.6f * u);
-            c.drawRoundRect(r, 3 * u, 3 * u, p);
-            float frac = Math.min(1, stats[a.stat] / (float) a.target);
-            p.setColor(done ? 0xff4ade80 : 0xff4338ca);
-            r.set(9 * u, y + 9.6f * u, 9 * u + (w - 18 * u) * frac, y + 10.8f * u);
-            if (frac > 0) c.drawRect(r, p);
-            text(c, a.title, w * .29f, y + 6.8f * u, 4.3f * u, done ? 0xff4ade80 : 0xffffffff);
-            String right = done ? "Done" : a.desc + "  " + stats[a.stat] + "/" + a.target;
-            text(c, right, w * .74f, y + 6.6f * u, 3.05f * u, 0xff94a3b8);
-        }
     }
 
     void drawThemes(Canvas c) {
         float w = getWidth();
         button(c, backBtn, "<", 0xff1e293b, 0xffe2e8f0);
-        text(c, "THEMES", w / 2, padTop + 13 * u, 9 * u, 0xffffffff);
+        text(c, "THEMES", w / 2, backBtn.centerY() + 3 * u, 8 * u, 0xffffffff);
         for (int i = 0; i < themeCards.length; i++) {
             RectF b = themeCards[i];
             Achievements.Theme th = Achievements.THEMES[i];
@@ -1016,7 +1116,7 @@ public class GameView extends View {
         bgB += ((bg & 255) - bgB) * k;
         c.drawColor(0xff000000 | ((int) bgR << 16) | ((int) bgG << 8) | (int) bgB);
         if (home) {
-            if (page == TROPHIES) drawTrophies(c);
+            if (page == TROPHIES) drawTrophies(c, dt);
             else if (page == THEMES) drawThemes(c);
             else drawHome(c, dt);
             postInvalidateOnAnimation();

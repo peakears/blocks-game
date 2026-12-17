@@ -13,7 +13,10 @@ public final class Achievements {
     public static final int CLOVERS = 4,
         GRIEGS = 5,
         SAVES = 6,
-        BEST_COMBO = 7;
+        BEST_COMBO = 7,
+        LANDLORDS = 8,
+        FLOOR_ONE_DEATHS = 9,
+        LAST_PIECE_WINS = 10;
     static final String[] KEY = {
         "stat_lines",
         "stat_games",
@@ -23,12 +26,21 @@ public final class Achievements {
         "stat_griegs",
         "stat_saves",
         "stat_best_combo",
+        "stat_landlords",
+        "stat_floor_one_deaths",
+        "stat_last_piece_wins",
     };
 
     public static final class Achievement {
 
         final String title, desc;
         final int stat, target, theme;
+        boolean secret;
+
+        Achievement secret() {
+            secret = true;
+            return this;
+        }
 
         Achievement(String title, String desc, int stat, int target, int theme) {
             this.title = title;
@@ -56,6 +68,21 @@ public final class Achievements {
         new Achievement("Cheated death", "Use Second wind 5 times", SAVES, 5, -1),
         new Achievement("Line cook", "Clear 1,000 lines", LINES, 1000, -1),
         new Achievement("Seek help", "Clear 10,000 lines", LINES, 10000, -1),
+        new Achievement("Noise complaint", "Beat the Landlord", LANDLORDS, 1, -1).secret(),
+        new Achievement(
+            "Short tour",
+            "Die on floor 1 of the tower",
+            FLOOR_ONE_DEATHS,
+            1,
+            -1
+        ).secret(),
+        new Achievement(
+            "Buzzer beater",
+            "Clear a floor with your last piece",
+            LAST_PIECE_WINS,
+            1,
+            -1
+        ).secret(),
     };
 
     public static final class Theme {
