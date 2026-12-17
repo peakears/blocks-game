@@ -52,3 +52,9 @@ npm run format
 - [x] Party mode with powerups (numbers live in `Powerups.java`)
 - [x] Party mode gags: four-leaf clover, disco, 64-bit mode, Grieg
 - [ ] Experiments: gravity flip, boss fights
+
+## Support
+
+Blocks is free, with no paid features. If you enjoy it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/peakears).
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/peakears)
