@@ -1,4 +1,4 @@
-# Grieg Tower design
+# Crescendo Tower design
 
 The plan for the roguelike mode. It changes as we playtest. See [story.md](story.md) for the lore and [roadmap.md](roadmap.md) for status.
 

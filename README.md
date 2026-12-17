@@ -1,6 +1,6 @@
-# Blocks
+# Crescendo Tower
 
-A falling block game for Android, with a roguelike mode called **Grieg Tower**.
+A falling block roguelike for Android: climb a tower and make the song stop.
 
 _Climb a tower. Make the music stop._
 
@@ -12,7 +12,7 @@ Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 
 ## What's in it
 
-- **Grieg Tower** (prototype): beat score targets, buy Charms that multiply your points, then fight a boss
+- **The Tower**: beat score targets, buy Charms that multiply your points, then fight a boss
 - **Classic**: survive as long as you can
 - **Sprint**: clear 40 lines, fast
 - **Blitz**: top score in 2 minutes
@@ -38,7 +38,7 @@ Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 ## Docs
 
 - [Roadmap](docs/roadmap.md)
-- [Grieg Tower design](docs/design.md)
+- [Game design](docs/design.md)
 - [Story](docs/story.md) (spoilers)
 
 ## Development
@@ -65,6 +65,6 @@ Releases are handled by [release-please](https://github.com/googleapis/release-p
 
 ## Support
 
-Blocks is free, with no paid features. If you enjoy it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/peakears).
+Crescendo Tower is free, with no paid features. If you enjoy it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/peakears).
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/peakears)

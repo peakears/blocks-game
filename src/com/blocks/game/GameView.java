@@ -1444,14 +1444,22 @@ public class GameView extends View {
         float o = towerBtn.top - 33 * u;
         text(c, "\uD83E\uDE99 " + gold, w / 2 - 13 * u, padTop + 7 * u, 4.2f * u, 0xfffacc15);
         text(c, "\uD83C\uDFB5 " + notes, w / 2 + 13 * u, padTop + 7 * u, 4.2f * u, 0xffc084fc);
-        String title = "BLOCKS";
-        for (int i = 0; i < 6; i++) text(
+        String title = "CRESCENDO";
+        for (int i = 0; i < title.length(); i++) text(
             c,
             title.substring(i, i + 1),
-            w / 2 + (i - 2.5f) * 11.5f * u,
-            o + 26 * u,
-            15 * u,
-            COL[new int[] { 0, 6, 1, 3, 5, 2 }[i]]
+            w / 2 + (i - 4) * 10 * u,
+            o + 19 * u,
+            12.5f * u,
+            COL[new int[] { 0, 6, 1, 3, 5, 2, 4, 6, 1 }[i]]
+        );
+        for (int i = 0; i < 5; i++) text(
+            c,
+            "TOWER".substring(i, i + 1),
+            w / 2 + (i - 2) * 10 * u,
+            o + 30.5f * u,
+            9 * u,
+            0xffe2e8f0
         );
         RectF t = towerBtn;
         p.setColor(0xff7f1d1d);
@@ -1461,7 +1469,7 @@ public class GameView extends View {
         c.drawRoundRect(r, 6.3f * u, 6.3f * u, p);
         float x = t.centerX();
         text(c, "\uD83D\uDC51", x, t.top + 13 * u, 9 * u, 0xffffffff);
-        text(c, "GRIEG TOWER", x, t.top + 24.5f * u, 9.5f * u, 0xffffffff);
+        text(c, "THE TOWER", x, t.top + 24.5f * u, 9.5f * u, 0xffffffff);
         text(c, "In the Hall of the Mountain King", x, t.top + 31 * u, 3.7f * u, 0xfff87171);
         int floor = best(TOWER);
         text(
