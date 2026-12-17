@@ -8,7 +8,7 @@ Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 
 ## Download
 
-**[Get the latest APK](https://github.com/peakears/blocks-game/releases/latest)**, then open `Blocks.apk` on your phone. Android will ask you to allow installs from your browser the first time.
+**[Get the latest APK](https://github.com/peakears/crescendo-tower/releases/latest)**, then open `Blocks.apk` on your phone. Android will ask you to allow installs from your browser the first time.
 
 ## What's in it
 
@@ -23,8 +23,8 @@ Written in plain Java with no dependencies. Runs on Android 7.0 and up.
 
 ## In progress
 
-- **Lab** (hidden dev feature): an experiment where you customize your pieces with bombs, multipliers and extra squares ([#20](https://github.com/peakears/blocks-game/pull/20))
-- **Assist mode**: see what a placement will score before you make it ([#19](https://github.com/peakears/blocks-game/pull/19))
+- **Lab** (hidden dev feature): an experiment where you customize your pieces with bombs, multipliers and extra squares ([#20](https://github.com/peakears/crescendo-tower/pull/20))
+- **Assist mode**: see what a placement will score before you make it ([#19](https://github.com/peakears/crescendo-tower/pull/19))
 
 ## How to play
 
