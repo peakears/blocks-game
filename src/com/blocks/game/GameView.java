@@ -556,6 +556,24 @@ public class GameView extends View {
                 on ? 0xffffffff : 0xff94a3b8
             );
         }
+        if (fx.ownMusic() && musicVol > 0) {
+            text(
+                c,
+                "Off while you listen to your own music.",
+                w / 2,
+                padTop + 95 * u,
+                3.3f * u,
+                0xfffacc15
+            );
+            text(
+                c,
+                "Tap a volume to play ours instead.",
+                w / 2,
+                padTop + 100 * u,
+                3.3f * u,
+                0xfffacc15
+            );
+        }
         text(c, "Tap below to close", w / 2, padTop + 160 * u, 3.6f * u, 0xff64748b);
     }
 
@@ -1589,7 +1607,7 @@ public class GameView extends View {
         toggleless(
             c,
             musicBtn,
-            musicVol == 0 ? "Music off" : "Music " + musicVol + "%",
+            musicVol == 0 ? "Music off" : fx.ownMusic() ? "Your music" : "Music " + musicVol + "%",
             musicVol == 0 ? 0xff64748b : 0xffe2e8f0
         );
         toggleless(

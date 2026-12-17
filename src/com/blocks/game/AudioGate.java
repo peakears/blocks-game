@@ -1,40 +1,29 @@
 package com.blocks.game;
 
 /**
- * Decides whether the game may play its music, so it never talks over another app. Once we've
- * heard someone else's audio we stay quiet: a gap between two songs looks exactly like silence, and
- * starting our music in that gap would stop their player.
+ * Decides whether the game may play its music, so it never talks over another app. A gap between
+ * two songs looks exactly like silence, so once we've heard someone else's audio we don't try to
+ * guess when they're done: our music stays off until the player turns it back on.
  */
 final class AudioGate {
 
-    /** How long after we last heard another app before opening the game may start music again. */
-    static final long FORGET_MS = 120000;
-
-    /** Someone else's music or podcast is playing, or was recently. */
+    /** The player is listening to something of their own. Saved between launches. */
     private boolean other;
-    private long lastHeard;
     /** Something short has the speaker, like a call or a voice assistant. */
     private boolean interrupted;
 
+    AudioGate(boolean other) {
+        this.other = other;
+    }
+
     /** The app came to the front. Call before any of our own music starts. */
-    void opened(boolean audioPlaying, long now) {
+    void opened(boolean audioPlaying) {
         interrupted = false;
-        if (audioPlaying) heard(now);
-        else if (now - lastHeard > FORGET_MS) other = false;
+        if (audioPlaying) other = true;
     }
 
-    /** Call now and then while we're quiet, to keep track of when they were last playing. */
-    void poll(boolean audioPlaying, long now) {
-        if (other && audioPlaying) lastHeard = now;
-    }
-
-    private void heard(long now) {
-        other = true;
-        lastHeard = now;
-    }
-
-    void lost(boolean forGood, long now) {
-        if (forGood) heard(now);
+    void lost(boolean forGood) {
+        if (forGood) other = true;
         else interrupted = true;
     }
 
@@ -45,6 +34,10 @@ final class AudioGate {
     /** The player turned the music up themselves, so they want ours. */
     void claimed() {
         other = interrupted = false;
+    }
+
+    boolean otherAudio() {
+        return other;
     }
 
     boolean allowed() {

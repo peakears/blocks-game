@@ -23,27 +23,29 @@ public class MainActivity extends Activity implements Feedback {
     float musicSpeed = 1;
     boolean resumed, haveFocus;
     AudioManager audio;
-    final AudioGate gate = new AudioGate();
-    long nextPoll;
+    AudioGate gate;
+    /** When our own music last went quiet because we left the screen. */
+    long leftAt = -10000;
+
+    void rememberGate() {
+        prefs.edit().putBoolean("other_audio", gate.otherAudio()).apply();
+    }
+
     final AudioManager.OnAudioFocusChangeListener focus =
         new AudioManager.OnAudioFocusChangeListener() {
             public void onAudioFocusChange(int change) {
                 if (change == AudioManager.AUDIOFOCUS_GAIN) gate.regained();
                 else if (change == AudioManager.AUDIOFOCUS_LOSS) {
-                    gate.lost(true, android.os.SystemClock.uptimeMillis());
+                    gate.lost(true);
+                    rememberGate();
                     haveFocus = false;
-                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false, 0);
+                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false);
                 // for notification pings Android lowers our volume by itself
             }
         };
 
     /** True if our music may sound right now. Takes audio focus the first time it may. */
     boolean mayPlayMusic() {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now >= nextPoll && !gate.allowed()) {
-            nextPoll = now + 1500;
-            gate.poll(audio.isMusicActive(), now);
-        }
         if (!gate.allowed()) return false;
         if (!haveFocus) haveFocus =
             audio.requestAudioFocus(
@@ -61,6 +63,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("blocks", 0);
+        gate = new AudioGate(prefs.getBoolean("other_audio", false));
         audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
         int[] res = {
@@ -122,6 +125,11 @@ public class MainActivity extends Activity implements Feedback {
 
     public void claimMusic() {
         gate.claimed();
+        rememberGate();
+    }
+
+    public boolean ownMusic() {
+        return gate.otherAudio();
     }
 
     public void muffle(boolean on) {
@@ -202,6 +210,8 @@ public class MainActivity extends Activity implements Feedback {
         super.onPause();
         v.pause();
         resumed = false;
+        for (Loop m : players)
+            if (m != null && m.isPlaying()) leftAt = android.os.SystemClock.uptimeMillis();
         for (Loop m : players) if (m != null && m.isPlaying()) m.pause();
         pool.autoPause();
         audio.abandonAudioFocus(focus);
@@ -211,7 +221,10 @@ public class MainActivity extends Activity implements Feedback {
     @Override
     protected void onResume() {
         super.onResume();
-        gate.opened(audio.isMusicActive(), android.os.SystemClock.uptimeMillis());
+        // right after we leave, "music is playing" can still be the tail of our own song
+        boolean justUs = android.os.SystemClock.uptimeMillis() - leftAt < 2500;
+        gate.opened(!justUs && audio.isMusicActive());
+        rememberGate();
         pool.autoResume();
         resumed = true;
     }

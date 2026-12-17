@@ -24,6 +24,8 @@ public interface Feedback {
     void muffle(boolean on);
     /** The player asked for the game's music, even if another app was playing. */
     void claimMusic();
+    /** True while our music is off because the player is listening to their own. */
+    boolean ownMusic();
     void vibrate(int ms);
     /** Called every frame; speed is a playback rate multiplier. */
     void music(int track, boolean playing, float speed);

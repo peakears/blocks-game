@@ -6,62 +6,53 @@ import org.junit.Test;
 
 public class AudioGateTest {
 
-    AudioGate a = new AudioGate();
+    AudioGate a = new AudioGate(false);
 
     @Test
     public void playsWhenNothingElseIs() {
-        a.opened(false, 1000);
+        a.opened(false);
         assertTrue(a.allowed());
     }
 
     @Test
     public void staysQuietOverSpotify() {
-        a.opened(true, 1000);
+        a.opened(true);
         assertFalse(a.allowed());
     }
 
     @Test
     public void aGapBetweenSongsIsNotAnInvitation() {
-        a.opened(true, 1000);
-        a.poll(false, 200000);
-        assertFalse(a.allowed());
-        a.poll(false, 900000);
+        a.opened(true);
+        a.opened(false);
         assertFalse(a.allowed());
     }
 
     @Test
-    public void comingBackToTheGameDuringAGapStaysQuiet() {
-        a.opened(true, 1000);
-        a.poll(true, 300000);
-        a.opened(false, 305000);
-        assertFalse(a.allowed());
-    }
-
-    @Test
-    public void openingItLongAfterTheyStoppedPlaysMusic() {
-        a.opened(true, 1000);
-        a.opened(false, 1001 + AudioGate.FORGET_MS);
-        assertTrue(a.allowed());
+    public void stillQuietAfterTheAppIsRelaunched() {
+        a.opened(true);
+        AudioGate relaunched = new AudioGate(a.otherAudio());
+        relaunched.opened(false);
+        assertFalse(relaunched.allowed());
     }
 
     @Test
     public void stopsWhenAnotherAppStartsPlaying() {
-        a.opened(false, 1000);
-        a.lost(true, 5000);
+        a.opened(false);
+        a.lost(true);
         assertFalse(a.allowed());
     }
 
     @Test
     public void turningTheMusicUpTakesItBack() {
-        a.opened(true, 1000);
+        a.opened(true);
         a.claimed();
         assertTrue(a.allowed());
     }
 
     @Test
     public void comesBackAfterACall() {
-        a.opened(false, 1000);
-        a.lost(false, 5000);
+        a.opened(false);
+        a.lost(false);
         assertFalse(a.allowed());
         a.regained();
         assertTrue(a.allowed());
