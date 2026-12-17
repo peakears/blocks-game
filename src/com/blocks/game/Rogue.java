@@ -36,7 +36,8 @@ public class Rogue {
         FRENZY = 2;
     public static final int PAID = 1,
         STRIKE = 2,
-        SURVIVED = 4;
+        SURVIVED = 4,
+        FORGIVEN = 8;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
         START_REROLL = 2,
@@ -160,6 +161,8 @@ public class Rogue {
     }
 
     public boolean angry, undoUsed;
+    /** Arriving at the Landlord with 2 or more hearts forgives the first strike. */
+    public boolean cushion;
 
     // The tower: each level between the first and the Landlord offers two rooms.
     public static final int FIGHT = 0,
@@ -326,6 +329,7 @@ public class Rogue {
         b.put("angry", angry);
         b.put("phase", MODE_ID[mode]);
         b.put("strikes", strikes);
+        b.put("cushion", cushion);
         b.put("rentIn", rentIn);
         b.put("rentPaid", rentPaid);
         b.put("stun", stun);
@@ -392,6 +396,7 @@ public class Rogue {
         r.angry = Save.Read.bool(b, "angry", false);
         r.mode = Save.Read.name(MODE_ID, b, "phase", TURNS);
         r.strikes = Save.Read.num(b, "strikes", 0);
+        r.cushion = Save.Read.bool(b, "cushion", false);
         r.rentIn = Save.Read.num(b, "rentIn", r.rentPieces());
         r.rentPaid = Save.Read.num(b, "rentPaid", 0);
         r.stun = Save.Read.num(b, "stun", 0);
@@ -504,6 +509,7 @@ public class Rogue {
         angry = false;
         mode = TURNS;
         strikes = stun = rentPaid = news = 0;
+        cushion = boss() && hearts >= 2;
         noticeMs = frenzyMs = junkMs = 0;
         rentIn = rentPieces();
         g.minLevel = 0;
@@ -716,6 +722,11 @@ public class Rogue {
         rentPaid = 0;
         rentIn = rentPieces();
         if (phase != PLAY) return;
+        if (cushion) {
+            cushion = false;
+            news |= FORGIVEN;
+            return;
+        }
         news |= STRIKE;
         if (++strikes >= STRIKES) {
             mode = NOTICE;

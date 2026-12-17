@@ -33,6 +33,7 @@ public class RogueTest {
     }
 
     void boss() {
+        r.hearts = 1;
         r.floor = Rogue.TARGET.length;
         r.startFloor();
     }
@@ -911,5 +912,42 @@ public class RogueTest {
             assertTrue(r.note.length() > 0);
             assertTrue(r.coins > coins || r.bag().size() > 0 || r.charms.size() > 0);
         }
+    }
+
+    void rentIsMissed() {
+        r.rentIn = 1;
+        r.rentPaid = 0;
+        r.bossTurn(0);
+    }
+
+    Rogue landlordWith(int hearts) {
+        Rogue b = new Rogue(new Rng(2));
+        b.hearts = hearts;
+        b.floor = Rogue.TARGET.length;
+        b.startFloor();
+        return b;
+    }
+
+    @Test
+    public void twoHeartsForgiveTheFirstStrike() {
+        r = landlordWith(2);
+        assertTrue(r.cushion);
+        r.rentIn = 1;
+        r.bossTurn(0);
+        assertEquals(0, r.strikes);
+        assertFalse(r.cushion);
+        assertTrue((r.news & Rogue.FORGIVEN) != 0);
+        r.rentIn = 1;
+        r.bossTurn(0);
+        assertEquals(1, r.strikes);
+    }
+
+    @Test
+    public void oneHeartForgivesNothing() {
+        r = landlordWith(1);
+        assertFalse(r.cushion);
+        r.rentIn = 1;
+        r.bossTurn(0);
+        assertEquals(1, r.strikes);
     }
 }

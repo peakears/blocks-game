@@ -105,7 +105,7 @@ class TowerScreen {
         f = f * 31 + run.coins;
         f = f * 31 + run.swaps * 5 + run.bag().size() + run.g.type * 41;
         f = f * 31 + run.mode * 7 + run.strikes;
-        f = f * 31 + run.hearts * 13 + run.roomKind * 3 + run.note.length();
+        f = f * 31 + (run.cushion ? 1 : 0) + run.hearts * 13 + run.roomKind * 3 + run.note.length();
         for (int k : run.took) f = f * 31 + k;
         f = f * 31 + run.score;
         f = f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
@@ -526,7 +526,11 @@ class TowerScreen {
         if (playing()) run.tick(ms);
         if (run.news != 0) {
             if ((run.news & Rogue.SURVIVED) != 0) announce("YOU SURVIVED", 0xff4ade80);
-            else if ((run.news & Rogue.STRIKE) != 0) {
+            else if ((run.news & Rogue.FORGIVEN) != 0) {
+                announce("HEART SAVED YOU", 0xfff43f5e);
+                shake = .6f;
+                fx.vibrate(80);
+            } else if ((run.news & Rogue.STRIKE) != 0) {
                 announce(run.strikes >= Rogue.STRIKES ? "" : "STRIKE " + run.strikes, 0xfff87171);
                 shake = 1;
                 fx.vibrate(200);
@@ -789,6 +793,14 @@ class TowerScreen {
             text(c, "\"Sorry to bother you. Is he in?\"", w / 2, y - 35 * u, 4.8f * u, 0xffe2e8f0);
             text(c, "Clear 2 lines before rent is due", w / 2, y - 19 * u, 4 * u, 0xff94a3b8);
             text(c, "or you get junk rows and a strike.", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
+            if (run.cushion) text(
+                c,
+                "\u2665 Your heart forgives the first one.",
+                w / 2,
+                y - 26 * u,
+                3.8f * u,
+                0xfff43f5e
+            );
             text(c, "Three strikes and time unfreezes.", w / 2, y - 7 * u, 4 * u, 0xfff87171);
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
@@ -937,6 +949,7 @@ class TowerScreen {
                 );
             }
             // strikes, on the right of the charm row (hearts take their place on puzzle floors)
+            if (run.cushion) text(c, "\u2665", w - 25.5f * u, t + 45 * u, 5.4f * u, 0xfff43f5e);
             for (int i = 0; i < Rogue.STRIKES; i++) text(
                 c,
                 "✕",
