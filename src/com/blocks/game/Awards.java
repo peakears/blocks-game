@@ -13,7 +13,7 @@ public final class Awards {
         if (g.lines >= 100) return award("Touch grass", "Respectfully");
         if (g.tetrises >= 4) return award("Long boy respecter", "You waited. It paid off");
         if (g.maxCombo >= 4) return award("Combo merchant", "Business is good");
-        if (g.lines == 0) return award("Technically played Tetris", "Blocks were involved");
+        if (g.lines == 0) return award("Technically played", "Blocks were involved");
         if (elapsedMs < 30000) return award(
             "Speedrunning failure",
             "A new personal best, in a way"

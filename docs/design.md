@@ -13,11 +13,11 @@ About 20 minutes. 12 floors: three acts of three puzzle rounds and a boss, with 
 - **Puzzle floors** have no gravity. You get a limited number of pieces to hit a target score, see the next 3 pieces, and press Place to lock one in. No undo and no hold slot by default.
 - **Boss floors** have gravity and show 1 piece ahead. Your score is damage against the boss's health bar. At half health they enter a second phase.
 
-Every clear scores points x mult. Base points: single 10, double 30, triple 60, Tetris 120.
+Every clear scores points x mult. Base points: single 10, double 30, triple 60, Crescendo (four lines) 120.
 
 ## Charms, Tools and Mods
 
-- **Charms** are passive, 5 slots. For example Purist: +4 mult on Tetrises.
+- **Charms** are passive, 5 slots. For example Purist: +4 mult on Crescendos.
 - **Tools** are single use. The Party mode powerups become Tools.
 - **Mods** permanently change your bag or your rules, such as removing S-pieces or unlocking a hold slot.
 

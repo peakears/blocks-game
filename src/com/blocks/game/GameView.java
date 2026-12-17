@@ -783,7 +783,7 @@ public class GameView extends View {
                 .6f + rng.nextFloat() * .6f,
                 Float.intBitsToFloat(COL[g.clearedCells[i][x] - 1]),
             });
-            String[] words = { "", "", "DOUBLE", "TRIPLE", "TETRIS!" };
+            String[] words = { "", "", "DOUBLE", "TRIPLE", "CRESCENDO!" };
             popText = words[n];
             popSub = g.combo > 1 ? "COMBO x" + g.combo : "";
             if (popText.length() == 0) {
@@ -910,7 +910,7 @@ public class GameView extends View {
             }
             String stats = g.lines + (g.lines == 1 ? " line" : " lines");
             if (g.tetrises > 0) stats +=
-                "  \u00b7  " + g.tetrises + (g.tetrises == 1 ? " Tetris" : " Tetrises");
+                "  \u00b7  " + g.tetrises + (g.tetrises == 1 ? " Crescendo" : " Crescendos");
             if (g.maxCombo > 1) stats += "  \u00b7  best combo x" + g.maxCombo;
             text(c, stats, w / 2, cy + 20 * u, 4.2f * u, 0xff94a3b8);
             text(c, award[0], w / 2, cy + 31 * u, 6.2f * u, 0xffc084fc);
@@ -1300,7 +1300,7 @@ public class GameView extends View {
             stats[Achievements.LINES] +
                 " lines  \u00b7  " +
                 stats[Achievements.TETRISES] +
-                " Tetrises  \u00b7  " +
+                " Crescendos  \u00b7  " +
                 stats[Achievements.GAMES] +
                 " games",
             w / 2,
@@ -1737,7 +1737,14 @@ public class GameView extends View {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
             float grow = 1 + .5f * (float) Math.pow(popup, 6),
                 py = by + cell * 6 - (1 - popup) * cell * 2;
-            text(c, popText, w / 2, py, 13 * u * grow, al | 0xffffff);
+            text(
+                c,
+                popText,
+                w / 2,
+                py,
+                (popText.length() > 8 ? 9.5f : 13) * u * grow,
+                al | 0xffffff
+            );
             if (popSub.length() > 0) text(c, popSub, w / 2, py + 11 * u, 7 * u, al | 0xfacc15);
         }
         if (mode == SPRINT) {

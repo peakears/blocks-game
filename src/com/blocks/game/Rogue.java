@@ -43,7 +43,7 @@ public class Rogue {
         "Cheapskate",
     };
     public static final String[] DESC = {
-        "Tetrises get +4 mult",
+        "Crescendos get +4 mult",
         "+1 mult per red block in a cleared line",
         "Clearing the bottom row scores triple",
         "+10 mult on your last 5 pieces of a floor",
