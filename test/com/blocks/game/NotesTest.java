@@ -19,6 +19,12 @@ public class NotesTest {
     }
 
     @Test
+    public void homeThemeIsFree() {
+        assertTrue(free(CLIMB));
+        assertFalse(canBuy(CLIMB, 999, false));
+    }
+
+    @Test
     public void needsEnoughNotes() {
         assertFalse(canBuy(3, COST[3] - 1, false));
         assertTrue(canBuy(3, COST[3], false));

@@ -84,7 +84,11 @@ public class GameView extends View {
     int notes,
         song,
         songArmed = -1,
+        homeSong,
         day;
+    boolean homeTab = true;
+    final RectF homeTabBtn = new RectF(),
+        gameTabBtn = new RectF();
     final boolean[] ownsSong = new boolean[Notes.SONG.length];
     final RectF jukeBtn = new RectF();
     final RectF[] songCards = new RectF[Notes.SONG.length];
@@ -138,11 +142,11 @@ public class GameView extends View {
         ownsChristmas = prefs.getBoolean("own_christmas", false);
         ownsNewYear = prefs.getBoolean("own_newyear", false);
         notes = prefs.getInt("notes", 0);
-        ownsSong[0] = true;
-        for (int i = 1; i < ownsSong.length; i++) ownsSong[i] = prefs.getBoolean(
-            "own_song_" + i,
-            false
-        );
+        for (int i = 0; i < ownsSong.length; i++) ownsSong[i] =
+            Notes.free(i) || prefs.getBoolean("own_song_" + i, false);
+        homeSong = prefs.getInt("home_song", Notes.CLIMB);
+        if (homeSong < 0 || homeSong >= ownsSong.length || !ownsSong[homeSong]) homeSong =
+            Notes.CLIMB;
         song = prefs.getInt("song", 0);
         if (song < 0 || song >= ownsSong.length || !ownsSong[song]) song = 0;
         for (int i = 0; i < songCards.length; i++) songCards[i] = new RectF();
@@ -384,10 +388,12 @@ public class GameView extends View {
         placeKeep(keepNyBtn, themeCards[Gold.NEW_YEAR]);
         for (int i = 0; i < songCards.length; i++) songCards[i].set(
             6 * u,
-            padTop + (42 + i * 28) * u,
+            padTop + (53 + i * 22) * u,
             w - 6 * u,
-            padTop + (67 + i * 28) * u
+            padTop + (73 + i * 22) * u
         );
+        homeTabBtn.set(6 * u, padTop + 40 * u, w / 2 - u, padTop + 49.5f * u);
+        gameTabBtn.set(w / 2 + u, padTop + 40 * u, w - 6 * u, padTop + 49.5f * u);
 
         float drop = finished ? 20 * u : 0;
         mainBtn.set(w / 2 - 33 * u, cy + 24 * u + drop, w / 2 + 33 * u, cy + 42 * u + drop);
@@ -580,22 +586,28 @@ public class GameView extends View {
     }
 
     void songTap(float x, float y) {
+        if (homeTabBtn.contains(x, y) || gameTabBtn.contains(x, y)) {
+            homeTab = homeTabBtn.contains(x, y);
+            songArmed = -1;
+            return;
+        }
+        String slot = homeTab ? "home_song" : "song";
         for (int i = 0; i < songCards.length; i++) if (songCards[i].contains(x, y)) {
             if (ownsSong[i]) {
-                song = i;
+                pick(i);
                 songArmed = -1;
-                prefs.edit().putInt("song", i).apply();
+                prefs.edit().putInt(slot, i).apply();
             } else if (!Notes.canBuy(i, notes, false)) songArmed = -1;
             else if (songArmed != i) songArmed = i;
             else {
                 notes -= Notes.COST[i];
                 ownsSong[i] = true;
-                song = i;
+                pick(i);
                 songArmed = -1;
                 prefs
                     .edit()
                     .putInt("notes", notes)
-                    .putInt("song", i)
+                    .putInt(slot, i)
                     .putBoolean("own_song_" + i, true)
                     .apply();
                 fx.sound(Feedback.FANFARE);
@@ -604,7 +616,31 @@ public class GameView extends View {
         }
     }
 
+    void pick(int i) {
+        if (homeTab) homeSong = i;
+        else song = i;
+    }
+
     void drawJukebox(Canvas c) {
+        int picked = homeTab ? homeSong : song;
+        button(c, homeTabBtn, "", homeTab ? 0xff4338ca : 0xff151c2e, 0);
+        button(c, gameTabBtn, "", homeTab ? 0xff151c2e : 0xff4338ca, 0);
+        text(
+            c,
+            "Home screen",
+            homeTabBtn.centerX(),
+            homeTabBtn.centerY() + 1.3f * u,
+            3.6f * u,
+            homeTab ? 0xffffffff : 0xff94a3b8
+        );
+        text(
+            c,
+            "In game",
+            gameTabBtn.centerX(),
+            gameTabBtn.centerY() + 1.3f * u,
+            3.6f * u,
+            homeTab ? 0xff94a3b8 : 0xffffffff
+        );
         float w = getWidth();
         button(c, backBtn, "<", 0xff1e293b, 0xffe2e8f0);
         text(c, "JUKEBOX", w / 2, backBtn.centerY() + 3 * u, 8 * u, 0xffffffff);
@@ -618,7 +654,7 @@ public class GameView extends View {
         );
         for (int i = 0; i < songCards.length; i++) {
             RectF b = songCards[i];
-            if (i == song) {
+            if (i == picked) {
                 p.setColor(0xffe2e8f0);
                 r.set(b.left - u, b.top - u, b.right + u, b.bottom + u);
                 c.drawRoundRect(r, 6 * u, 6 * u, p);
@@ -629,13 +665,13 @@ public class GameView extends View {
                 c,
                 Notes.SONG[i],
                 b.centerX(),
-                b.top + 9.5f * u,
-                5.2f * u,
+                b.top + 8 * u,
+                4.6f * u,
                 ownsSong[i] ? 0xffffffff : 0xff94a3b8
             );
-            text(c, Notes.DESC[i], b.centerX(), b.top + 15.5f * u, 3.2f * u, 0xff94a3b8);
+            text(c, Notes.DESC[i], b.centerX(), b.top + 12.8f * u, 2.8f * u, 0xff94a3b8);
             String sub =
-                i == song
+                i == picked
                     ? "Playing"
                     : ownsSong[i]
                       ? "Tap to play"
@@ -646,9 +682,9 @@ public class GameView extends View {
                 c,
                 sub,
                 b.centerX(),
-                b.top + 21.5f * u,
-                3.3f * u,
-                i == song
+                b.top + 17.3f * u,
+                2.9f * u,
+                i == picked
                     ? 0xff4ade80
                     : Notes.canBuy(i, notes, ownsSong[i])
                       ? 0xfffacc15
@@ -659,8 +695,8 @@ public class GameView extends View {
             c,
             "Earn notes with high scores, boss wins and secrets",
             w / 2,
-            padTop + 188 * u,
-            3 * u,
+            padTop + 188.5f * u,
+            2.8f * u,
             0xff64748b
         );
     }
@@ -1516,7 +1552,11 @@ public class GameView extends View {
                 updateDanger(ms);
             }
         }
-        if (home) fx.music(Feedback.KOROBEINIKI, page == JUKEBOX, 1);
+        if (home) fx.music(
+            page == JUKEBOX && !homeTab ? Feedback.KOROBEINIKI : Feedback.HOME,
+            true,
+            1
+        );
         else fx.music(musicTrack(), !paused && !finished && countdown == 0, musicSpeed());
         int bg =
             theme != 0
