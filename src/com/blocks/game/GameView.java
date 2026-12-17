@@ -399,11 +399,154 @@ public class GameView extends View {
         if (heartbeat >= 900) heartbeat = 0;
     }
 
+    int musicTrack() {
+        switch (g.gag) {
+            case Powerups.CLOVER:
+                return Feedback.IRISH;
+            case Powerups.DISCO:
+                return Feedback.FUNK;
+            case Powerups.GRIEG:
+                return Feedback.GRIEG;
+            default:
+                return Feedback.KOROBEINIKI;
+        }
+    }
+
     float musicSpeed() {
+        if (g.gag == Powerups.GRIEG) return 1 + 0.6f * (1 - g.gagMs / (float) Powerups.GAG_MS);
+        if (g.gag == Powerups.CLOVER || g.gag == Powerups.DISCO) return 1;
         return Math.min(1.3f, 1 + 0.03f * (g.level - 1)) + (danger ? 0.15f : 0);
     }
 
+    static final int[] GREENS = {
+        0xff4ade80, 0xfffacc15, 0xff22c55e, 0xff86efac, 0xff16a34a, 0xff15803d, 0xffa3e635,
+    };
+
+    long gagTime() {
+        return Powerups.GAG_MS - g.gagMs;
+    }
+
+    int skin(int color) {
+        if (home || (g.gag != Powerups.CLOVER && g.gag != Powerups.DISCO)) return color;
+        int i = 0;
+        while (i < 6 && COL[i] != color) i++;
+        if (g.gag == Powerups.CLOVER) return GREENS[i];
+        // one color step per beat at 114 bpm
+        return COL[(int) ((i + gagTime() / 526) % 7)];
+    }
+
+    static int shade(int color, float f) {
+        return (
+            0xff000000 |
+            ((int) (((color >> 16) & 255) * f) << 16) |
+            ((int) (((color >> 8) & 255) * f) << 8) |
+            (int) ((color & 255) * f)
+        );
+    }
+
+    /** Scenery for the gag powerups, drawn over the board. */
+    void drawGag(Canvas c) {
+        float bw = cell * Game.W,
+            bh = cell * Game.H;
+        long gt = gagTime();
+        float s = gt / 1000f;
+        if (g.gag == Powerups.CLOVER) {
+            p.setColor(0x2222c55e);
+            r.set(bx, by, bx + bw, by + bh);
+            c.drawRect(r, p);
+            for (int i = 0; i < 9; i++) {
+                float fy = (s * (.09f + .02f * (i % 3)) + i * .137f) % 1;
+                float fx0 = (i + .5f) / 9 + .03f * (float) Math.sin(s * 2 + i);
+                text(
+                    c,
+                    Powerups.ICON[Powerups.CLOVER],
+                    bx + fx0 * bw,
+                    by + fy * bh,
+                    cell * .8f,
+                    0xffffffff
+                );
+            }
+        } else if (g.gag == Powerups.DISCO) {
+            for (int i = 0; i < 5; i++) {
+                p.setColor((COL[(i + (int) (gt / 526)) % 7] & 0xffffff) | 0x26000000);
+                c.drawCircle(
+                    bx + bw * (.5f + .42f * (float) Math.sin(s * (.7 + i * .13) + i * 2)),
+                    by + bh * (.5f + .42f * (float) Math.cos(s * (.5 + i * .11) + i)),
+                    cell * 2.3f,
+                    p
+                );
+            }
+            float drop = Math.min(1, s / .9f);
+            drop = 1 - (1 - drop) * (1 - drop) * (1 - drop);
+            float cx = bx + bw / 2,
+                rad = cell * 1.5f,
+                cy = by - rad + drop * cell * 3.6f;
+            p.setColor(0xff94a3b8);
+            r.set(cx - cell * .04f, by, cx + cell * .04f, Math.max(by, cy));
+            c.drawRect(r, p);
+            p.setColor(0xffcbd5e1);
+            c.drawCircle(cx, cy, rad, p);
+            for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) {
+                if (i * i + j * j > 11) continue;
+                int k = (i * 7 + j * 13 + (int) (gt / 263) * 5 + 700) % 7;
+                p.setColor(k < 2 ? COL[(k + i + j + 14) % 7] : k < 5 ? 0xff64748b : 0xfff8fafc);
+                float q = rad * .27f;
+                r.set(
+                    cx + i * q - q * .42f,
+                    cy + j * q - q * .42f,
+                    cx + i * q + q * .42f,
+                    cy + j * q + q * .42f
+                );
+                c.drawRect(r, p);
+            }
+        } else if (g.gag == Powerups.SIXTY_FOUR) {
+            for (int i = 0; i < 14; i++) {
+                p.setColor(((int) (120 * (1 - i / 14f)) << 24) | 0xb6c2d1);
+                r.set(bx, by + i * cell * .5f, bx + bw, by + (i + 1) * cell * .5f);
+                c.drawRect(r, p);
+            }
+            if (gt < 2600) {
+                p.setColor(0xf0111827);
+                r.set(bx + cell * .6f, by + cell * 6, bx + bw - cell * .6f, by + cell * 10);
+                c.drawRect(r, p);
+                text(c, "Please insert", bx + bw / 2, by + cell * 7.7f, cell * .85f, 0xfffacc15);
+                text(c, "Expansion Pak", bx + bw / 2, by + cell * 9, cell * .85f, 0xfffacc15);
+            }
+        } else if (g.gag == Powerups.GRIEG) {
+            float f = 1 - g.gagMs / (float) Powerups.GAG_MS;
+            p.setColor(((int) (20 + 45 * f) << 24) | 0x7f1d1d);
+            r.set(bx, by, bx + bw, by + bh);
+            c.drawRect(r, p);
+            float bob = (float) Math.sin(s * (4 + 7 * f)) * cell * (.3f + .5f * f);
+            text(
+                c,
+                Powerups.ICON[Powerups.GRIEG],
+                bx + bw / 2,
+                by + cell * 2.6f + bob,
+                cell * 2.2f,
+                0xffffffff
+            );
+        }
+    }
+
     void block(Canvas c, float x, float y, int color, boolean ghost) {
+        color = skin(color);
+        if (!ghost && !home && g.gag == Powerups.SIXTY_FOUR) {
+            // flat-shaded "3D" cube: lit top, dark side
+            float l = bx + x * cell,
+                t = by + y * cell,
+                e = cell * .22f;
+            p.setColor(shade(color, .5f));
+            r.set(l, t, l + cell, t + cell);
+            c.drawRect(r, p);
+            p.setColor((color & 0xfefefe) / 2 + 0xff808080);
+            r.set(l, t, l + cell - e, t + e);
+            c.drawRect(r, p);
+            p.setColor(color);
+            r.set(l, t + e, l + cell - e, t + cell);
+            c.drawRect(r, p);
+            return;
+        }
         float s = cell * .06f;
         r.set(
             bx + x * cell + s,
@@ -419,6 +562,9 @@ public class GameView extends View {
             c.drawRoundRect(r, cell * .12f, cell * .12f, p);
         }
     }
+
+    int shownX, shownY, shownRot, shownPiece;
+    long shownTick;
 
     void icon(Canvas c, int x, int y, int id) {
         text(
@@ -436,6 +582,7 @@ public class GameView extends View {
         if (g.freezeMs > 0) s += Powerups.ICON[Powerups.FREEZE] + " " + (g.freezeMs + 999) / 1000;
         if (g.butterMs > 0) s +=
             Powerups.ICON[Powerups.BUTTERFINGERS] + " " + (g.butterMs + 999) / 1000;
+        if (g.gag >= 0) s += Powerups.ICON[g.gag] + " " + (g.gagMs + 999) / 1000;
         return s.trim();
     }
 
@@ -538,7 +685,7 @@ public class GameView extends View {
                 updateDanger(ms);
             }
         }
-        fx.music(!home && !paused && !finished && countdown == 0, musicSpeed());
+        fx.music(musicTrack(), !home && !paused && !finished && countdown == 0, musicSpeed());
         int bg = BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
         float k = 1 - (float) Math.exp(-3 * dt);
         bgR += (((bg >> 16) & 255) - bgR) * k;
@@ -604,16 +751,29 @@ public class GameView extends View {
             c.drawRect(r, p);
         }
         if (!finished && rewind == 0) {
+            // 64-bit mode draws the falling piece at a very authentic 7 fps
+            if (
+                g.gag != Powerups.SIXTY_FOUR ||
+                shownPiece != g.pieces ||
+                gagTime() / 140 != shownTick
+            ) {
+                shownPiece = g.pieces;
+                shownTick = gagTime() / 140;
+                shownX = g.px;
+                shownY = g.py;
+                shownRot = g.rot;
+            }
             int gy = g.ghostY();
             for (int[] q : Game.cells(g.type, g.rot))
                 block(c, g.px + q[0], gy + q[1], COL[g.type], true);
-            for (int[] q : Game.cells(g.type, g.rot))
-                block(c, g.px + q[0], g.py + q[1], COL[g.type], false);
+            for (int[] q : Game.cells(g.type, shownRot))
+                block(c, shownX + q[0], shownY + q[1], COL[g.type], false);
             if (g.piecePower >= 0) {
-                int[] q = Game.cells(g.type, g.rot)[g.pieceCell];
-                icon(c, g.px + q[0], g.py + q[1], g.piecePower);
+                int[] q = Game.cells(g.type, shownRot)[g.pieceCell];
+                icon(c, shownX + q[0], shownY + q[1], g.piecePower);
             }
         }
+        if (g.gag >= 0 && !finished) drawGag(c);
         if (flash > .01f) for (int i = 0; i < g.clearedCount; i++) {
             p.setColor(((int) (200 * flash) << 24) | 0xffffff);
             r.set(
