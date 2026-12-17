@@ -105,6 +105,34 @@ public class Rogue {
         return m;
     }
 
+    /**
+     * What placing the current piece where it's aimed would score, as {points, mult}, or null if
+     * it wouldn't clear anything. Changes nothing.
+     */
+    public int[] preview() {
+        if (phase != PLAY || g.over) return null;
+        int[][] b = Game.copy(g.board);
+        int y = g.ghostY();
+        for (int[] c : Game.cells(g.type, g.rot)) b[y + c[1]][g.px + c[0]] = g.type + 1;
+        int n = 0,
+            red = 0;
+        boolean bottom = false;
+        for (int row = 0; row < Game.H; row++) {
+            boolean full = true;
+            int reds = 0;
+            for (int v : b[row]) {
+                if (v == 0) full = false;
+                if (v == RED) reds++;
+            }
+            if (!full) continue;
+            n++;
+            red += reds;
+            if (row == Game.H - 1) bottom = true;
+        }
+        if (n == 0) return null;
+        return new int[] { BASE[n] * (bottom && has(BASEMENT) ? 3 : 1), mult(n, g.combo + 1, red) };
+    }
+
     /** Call after g has locked a piece, with g.events still set. */
     public void afterLock() {
         if (phase != PLAY || (g.events & Game.LOCK) == 0) return;
