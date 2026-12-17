@@ -15,10 +15,26 @@ public class Rogue implements java.io.Serializable {
     // Balance knobs, all in one place for playtesting.
     static final int[] TARGET = { 150, 420, 1050 };
     static final int[] PIECES = { 30, 28, 26 };
-    static final int BOSS_HP = 15000;
-    static final long RENT_MS = 9000,
-        ANGRY_RENT_MS = 5500,
-        RENT_PER_LINE_MS = 3000;
+    static final int BOSS_HP = 5000;
+    // The Landlord is turn-based: clear RENT_LINES before the rent is due or take junk and a strike.
+    static final int RENT_LINES = 2,
+        RENT_PIECES = 6,
+        ANGRY_RENT_PIECES = 5,
+        RENT_ROWS = 2,
+        ANGRY_RENT_ROWS = 3,
+        STRIKES = 3,
+        STUN_PIECES = 5;
+    // Three strikes and time unfreezes.
+    static final long NOTICE_MS = 3500,
+        FRENZY_MS = 15000,
+        FRENZY_JUNK_MS = 6000;
+    static final int FRENZY_LEVEL = 6;
+    public static final int TURNS = 0,
+        NOTICE = 1,
+        FRENZY = 2;
+    public static final int PAID = 1,
+        STRIKE = 2,
+        SURVIVED = 4;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
         START_REROLL = 2,
@@ -71,7 +87,10 @@ public class Rogue implements java.io.Serializable {
     public final ArrayList<Integer> offers = new ArrayList<Integer>();
     public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
     public int lastPoints, lastMult, lastFired, bestMove, bestLines;
-    public long rentMs;
+    public int mode, strikes, rentIn, rentPaid, stun;
+    public long noticeMs, frenzyMs, junkMs;
+    /** What the boss just did, for the screen to announce and clear. */
+    public int news;
     public boolean angry, undoUsed;
     public String lostWhy = "";
     private final Random rng;
@@ -130,10 +149,27 @@ public class Rogue implements java.io.Serializable {
         piecesLeft = boss() ? 0 : PIECES[floor];
         hp = maxHp();
         angry = false;
-        rentMs = RENT_MS;
+        mode = TURNS;
+        strikes = stun = rentPaid = news = 0;
+        noticeMs = frenzyMs = junkMs = 0;
+        rentIn = rentPieces();
+        g.minLevel = 0;
         g.look = boss() ? 0 : 2;
         g.reset();
         g.events = 0;
+    }
+
+    int rentPieces() {
+        return angry ? ANGRY_RENT_PIECES : RENT_PIECES;
+    }
+
+    public int rentRows() {
+        return angry ? ANGRY_RENT_ROWS : RENT_ROWS;
+    }
+
+    /** True while pieces fall by themselves. */
+    public boolean live() {
+        return boss() && mode == FRENZY;
     }
 
     public boolean has(int charm) {
@@ -216,16 +252,16 @@ public class Rogue implements java.io.Serializable {
             score += gained;
             if (boss()) {
                 hp = Math.max(0, hp - gained);
-                rentMs += RENT_PER_LINE_MS * n;
                 if (hp <= maxHp() / 2 && !angry) {
                     angry = true;
-                    rentMs = Math.min(rentMs, ANGRY_RENT_MS);
+                    rentIn = Math.min(rentIn, ANGRY_RENT_PIECES);
                 }
             }
         }
         if (boss()) {
             if (hp == 0) phase = WON;
             else if (g.over) lose("You topped out");
+            else if (mode == TURNS) bossTurn((g.events & Game.CLEAR) != 0 ? g.clearedCount : 0);
             return;
         }
         piecesLeft--;
@@ -286,15 +322,68 @@ public class Rogue implements java.io.Serializable {
         startFloor();
     }
 
-    /** Real time, for the boss. Puzzle floors have no clock. */
+    /** The Landlord's side of a placed piece. */
+    void bossTurn(int lines) {
+        if (stun > 0) {
+            stun--;
+            return;
+        }
+        rentPaid += lines;
+        if (rentPaid >= RENT_LINES) {
+            news |= PAID;
+            rentPaid = 0;
+            rentIn = rentPieces();
+            return;
+        }
+        if (--rentIn > 0) return;
+        for (int i = 0; i < rentRows() && phase == PLAY; i++) raiseFloor();
+        rentPaid = 0;
+        rentIn = rentPieces();
+        if (phase != PLAY) return;
+        news |= STRIKE;
+        if (++strikes >= STRIKES) {
+            mode = NOTICE;
+            noticeMs = NOTICE_MS;
+            frenzyMs = FRENZY_MS;
+        }
+    }
+
+    /** Gives the player a countdown before real time starts again, e.g. after a pause. */
+    public void brace() {
+        if (!live()) return;
+        mode = NOTICE;
+        noticeMs = NOTICE_MS;
+    }
+
+    /** The clock. It only matters during an eviction; everything else waits for you. */
     public void tick(long ms) {
-        if (phase != PLAY || !boss()) return;
+        if (phase != PLAY || !boss() || mode == TURNS) return;
+        if (mode == NOTICE) {
+            noticeMs -= ms;
+            if (noticeMs <= 0) {
+                mode = FRENZY;
+                junkMs = FRENZY_JUNK_MS;
+                g.minLevel = FRENZY_LEVEL;
+                counted = g.pieces;
+            }
+            return;
+        }
         g.tick(ms);
         afterLockKeepingEvents();
         if (phase != PLAY) return;
-        rentMs -= ms;
-        if (rentMs <= 0) {
-            rentMs = angry ? ANGRY_RENT_MS : RENT_MS;
+        frenzyMs -= ms;
+        if (frenzyMs <= 0) {
+            mode = TURNS;
+            news |= SURVIVED;
+            strikes = rentPaid = 0;
+            stun = STUN_PIECES;
+            rentIn = rentPieces();
+            g.minLevel = 0;
+            return;
+        }
+        junkMs -= ms;
+        if (junkMs <= 0) {
+            junkMs = FRENZY_JUNK_MS;
             raiseFloor();
         }
     }

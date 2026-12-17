@@ -33,6 +33,14 @@ Then Steve sits down on the throne. Hard mode unlocked.
 - **The Referee.** Came to rule the song illegal. Is still reviewing the play. When beaten: "Between you and me, it's a pretty good song."
 - **Sketchy Steve.** No record of him entering. No record of him at all.
 
+## Peer and Steve
+
+Ideas for later.
+
+The player is Peer: the one person who has been in the Mountain King's hall and made it back out. Never state it, and don't give it away with something like an achievement name. The game only ever calls the player "you".
+
+Steve's origin is never answered, only almost answered. Once per run you can ask him who he is, and he gives a different voice line every time. One of them is "Peer." Another is "Deborah." Nothing marks the Peer answer as more important than the others.
+
 ## How we tell it
 
 Never stop the game to explain it. Let players piece it together.

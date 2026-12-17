@@ -68,6 +68,30 @@ public class RogueTest {
     }
 
     @Test
+    public void aPieceCanTuckUnderAnOverhang() {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        for (int x = 0; x < 4; x++) g.board[16][x] = 1;
+        g.type = 1;
+        g.rot = 0;
+        g.px = 5;
+        g.py = 0;
+        for (int i = 0; i < 17; i++) g.softDrop();
+        for (int i = 0; i < 8; i++) g.move(-1);
+        assertEquals(-1, g.px);
+        g.hardDrop();
+        assertEquals(2, g.board[19][0]);
+    }
+
+    @Test
+    public void aLoweredPieceCanBeLiftedBackUp() {
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 8;
+        r.g.lift();
+        assertEquals(7, r.g.py);
+    }
+
+    @Test
     public void previewChangesNothing() {
         aim(2);
         int[][] before = Game.copy(r.g.board);
@@ -130,7 +154,7 @@ public class RogueTest {
     public void shopSaysWhatIsNext() {
         assertEquals("Next: floor 2 \u00b7 420 points \u00b7 28 pieces", r.nextUp());
         r.floor = 2;
-        assertEquals("Next: The Landlord \u00b7 15000 health", r.nextUp());
+        assertEquals("Next: The Landlord \u00b7 5000 health", r.nextUp());
     }
 
     @Test
@@ -159,7 +183,7 @@ public class RogueTest {
         assertTrue(Rogue.PRICE[r.charms.get(0)] >= 8);
         assertEquals(188, r.target());
         boss();
-        assertEquals(18750, r.hp);
+        assertEquals(6250, r.hp);
     }
 
     @Test
@@ -353,24 +377,138 @@ public class RogueTest {
         assertEquals(Rogue.WON, r.phase);
     }
 
-    @Test
-    public void payingRentDelaysTheFloor() {
-        boss();
-        clear(2, 1);
-        assertEquals(Rogue.RENT_MS + 2 * Rogue.RENT_PER_LINE_MS, r.rentMs);
+    /** Drops a piece on an empty board, clearing nothing. */
+    void dud() {
+        Game g = r.g;
+        g.board = new int[Game.H][Game.W];
+        g.type = 1;
+        g.rot = 0;
+        g.px = 3;
+        g.py = 0;
+        g.events = 0;
+        g.hardDrop();
+        r.afterLock();
+    }
+
+    void strikeOut() {
+        for (int i = 0; i < Rogue.STRIKES * Rogue.RENT_PIECES; i++) dud();
     }
 
     @Test
-    public void rentRaisesAGarbageRow() {
+    public void theLandlordWaitsForYou() {
         boss();
-        r.g.py = 5;
-        r.rentMs = 10;
+        int y = r.g.py;
+        r.tick(600000);
+        assertEquals(y, r.g.py);
+        assertEquals(Rogue.RENT_PIECES, r.rentIn);
+    }
+
+    @Test
+    public void eachPieceBringsRentCloser() {
+        boss();
+        dud();
+        assertEquals(Rogue.RENT_PIECES - 1, r.rentIn);
+    }
+
+    @Test
+    public void clearingTwoLinesBlocksTheRent() {
+        boss();
+        dud();
+        clear(2, 1);
+        assertEquals(Rogue.PAID, r.news);
+        assertEquals(Rogue.RENT_PIECES, r.rentIn);
+        assertEquals(0, r.strikes);
+    }
+
+    @Test
+    public void singlesAddUp() {
+        boss();
+        clear(1, 1);
+        assertEquals(1, r.rentPaid);
+        clear(1, 1);
+        assertEquals(Rogue.PAID, r.news);
+    }
+
+    @Test
+    public void missingRentIsJunkAndAStrike() {
+        boss();
+        for (int i = 0; i < Rogue.RENT_PIECES; i++) dud();
+        assertEquals(1, r.strikes);
+        assertEquals(Rogue.STRIKE, r.news);
+        for (int row = Game.H - 2; row < Game.H; row++) {
+            int junk = 0;
+            for (int v : r.g.board[row]) if (v == Rogue.GARBAGE) junk++;
+            assertEquals(Game.W - 1, junk);
+        }
+    }
+
+    @Test
+    public void angryRentIsDueSooner() {
+        boss();
+        r.hp = Rogue.BOSS_HP / 2 + 60;
+        clear(4, 1);
+        assertEquals(Rogue.ANGRY_RENT_PIECES, r.rentIn);
+        assertEquals(Rogue.ANGRY_RENT_ROWS, r.rentRows());
+    }
+
+    @Test
+    public void threeStrikesIsAnEvictionNotice() {
+        boss();
+        strikeOut();
+        assertEquals(Rogue.NOTICE, r.mode);
+        assertFalse(r.live());
+        r.tick(Rogue.NOTICE_MS);
+        assertTrue(r.live());
+    }
+
+    @Test
+    public void piecesFallDuringAnEviction() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 3;
+        r.tick(400);
+        assertEquals(4, r.g.py);
+    }
+
+    @Test
+    public void junkKeepsComingDuringAnEviction() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        r.g.board = new int[Game.H][Game.W];
+        r.g.py = 3;
+        r.junkMs = 10;
         r.tick(20);
-        int holes = 0;
-        for (int v : r.g.board[19])
-            if (v == 0) holes++;
-            else assertEquals(Rogue.GARBAGE, v);
-        assertEquals(1, holes);
+        assertEquals(Rogue.GARBAGE, r.g.board[19][0] + r.g.board[19][1] - Rogue.GARBAGE);
+    }
+
+    @Test
+    public void survivingStunsHimAndWipesYourStrikes() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        r.g.board = new int[Game.H][Game.W];
+        r.frenzyMs = 10;
+        r.tick(20);
+        assertEquals(Rogue.TURNS, r.mode);
+        assertEquals(0, r.strikes);
+        assertEquals(Rogue.STUN_PIECES, r.stun);
+        dud();
+        assertEquals(Rogue.STUN_PIECES - 1, r.stun);
+        assertEquals(Rogue.RENT_PIECES, r.rentIn);
+    }
+
+    @Test
+    public void pausingAnEvictionGivesYouACountdownBack() {
+        boss();
+        strikeOut();
+        r.tick(Rogue.NOTICE_MS);
+        r.frenzyMs = 12000;
+        r.brace();
+        assertEquals(Rogue.NOTICE, r.mode);
+        assertEquals(12000, r.frenzyMs);
     }
 
     @Test

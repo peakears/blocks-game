@@ -339,6 +339,11 @@ public class Lab implements java.io.Serializable {
         return false;
     }
 
+    /** Moves the piece back up a row. */
+    public void lift() {
+        if (phase == PLAY && fits(piece(), rot, px, py - 1)) py--;
+    }
+
     public void softDrop() {
         if (phase == PLAY && fits(piece(), rot, px, py + 1)) py++;
     }
