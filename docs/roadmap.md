@@ -7,11 +7,11 @@
 - Game over animation, high score celebration and awards
 - Achievements, secret achievements and all-time stats
 - Unlockable themes, gold, and a seasonal Christmas theme
-- Grieg Tower prototype: 3 puzzle floors, 8 Charms, a shop and The Landlord
+- Crescendo Tower prototype: 3 puzzle floors, 8 Charms, a shop and The Landlord
 
 ## In progress
 
-- Lab: customizable pieces, to find out if they're the core mechanic for Grieg Tower
+- Lab: customizable pieces, to find out if they're the core mechanic for Crescendo Tower
 - Assist mode: score preview before placing a piece
 
 ## Next

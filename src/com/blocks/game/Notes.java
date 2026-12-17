@@ -24,7 +24,7 @@ public final class Notes {
         "Blocks to relax and study to",
         "Korobeiniki, but angry",
         "Now with sleigh bells",
-        "The Blocks theme",
+        "The main theme",
     };
     static final int[] COST = { 0, 3, 5, 8, 5, 0 };
 

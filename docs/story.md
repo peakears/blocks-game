@@ -1,4 +1,4 @@
-# Grieg Tower: In the Hall of the Mountain King
+# Crescendo Tower: In the Hall of the Mountain King
 
 Story bible for the roguelike mode. Nothing here is final. Pull from it when writing cutscenes, boss intros, item text and jokes.
 
