@@ -8,7 +8,8 @@ public interface Feedback {
         TETRIS = 3,
         OVER = 4,
         BEEP = 5,
-        GO = 6;
+        GO = 6,
+        FANFARE = 7;
     int KOROBEINIKI = 0,
         IRISH = 1,
         FUNK = 2,

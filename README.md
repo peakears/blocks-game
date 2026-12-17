@@ -45,8 +45,8 @@ npm run format
 - [ ] Living home screen (drifting pieces or an attract mode)
 - [ ] Squishy pieces that squash on landing and tilt when dragged
 - [ ] Escalating combo sounds
-- [ ] Game over animation (stack crumbles, score counts up)
-- [ ] New high score celebration
+- [x] Game over animation (stack crumbles, score counts up, awards)
+- [x] New high score celebration
 - [ ] Achievements, themes, stats
 - [ ] Roguelike mode with perks
 - [x] Party mode with powerups (numbers live in `Powerups.java`)
