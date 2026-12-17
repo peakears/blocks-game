@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/peakears/blocks-game/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* add achievements, all-time stats and unlockable themes ([7b1efad](https://github.com/peakears/blocks-game/commit/7b1efad0eb795888d993c5f339dddbb1a9c38c2a))
+* add achievements, all-time stats and unlockable themes ([2bf2e6a](https://github.com/peakears/blocks-game/commit/2bf2e6abb2450728cf69175fe9986693bd8ee578))
+* add game over animation, high score celebration and awards ([4737d9e](https://github.com/peakears/blocks-game/commit/4737d9e9879105beaa9d9a2db138f373301e57ab))
+* add game over animation, high score celebration and awards ([6561f69](https://github.com/peakears/blocks-game/commit/6561f691d3d78a9db9ef30e8dadef10be1c605ca))
+* add gold, a Christmas theme and a new home screen ([#18](https://github.com/peakears/blocks-game/issues/18)) ([a823416](https://github.com/peakears/blocks-game/commit/a82341645509fdb363adcd1289f752efbd20eac4))
+* add Tower roguelike prototype ([d6e7867](https://github.com/peakears/blocks-game/commit/d6e7867bf76fedff4bb6a944272bd253717d6574))
+* add Tower roguelike prototype ([e4aa798](https://github.com/peakears/blocks-game/commit/e4aa79838f20ebdffc6222d00a8353bfc87a318b))
+* redesign trophies screen and add secret achievements ([5b0dbf7](https://github.com/peakears/blocks-game/commit/5b0dbf793596dd80446a3588c3d561386bbf87cd))
+* redesign trophies screen and add secret achievements ([07eabdb](https://github.com/peakears/blocks-game/commit/07eabdb5b8735722428c0cf80f617b25e71e17bf))
+
 ## [0.2.0](https://github.com/peakears/blocks-game/compare/v0.1.0...v0.2.0) (2026-12-17)
 
 
