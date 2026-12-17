@@ -373,7 +373,12 @@ public class GameView extends View {
     }
 
     float musicSpeed() {
-        return Math.min(1.3f, 1 + 0.03f * (g.level - 1)) + (danger ? 0.15f : 0);
+        float base =
+            mode == SPRINT
+                ? // builds with progress, the way the piece itself does
+                  0.95f + (0.5f * Math.min(g.lines, SPRINT_LINES)) / SPRINT_LINES
+                : Math.min(1.3f, 1 + 0.03f * (g.level - 1));
+        return base + (danger ? 0.15f : 0);
     }
 
     void block(Canvas c, float x, float y, int color, boolean ghost) {
@@ -490,7 +495,11 @@ public class GameView extends View {
                 updateDanger(ms);
             }
         }
-        fx.music(!home && !paused && !finished && countdown == 0, musicSpeed());
+        fx.music(
+            mode == SPRINT ? Feedback.MOUNTAIN_KING : Feedback.KOROBEINIKI,
+            !home && !paused && !finished && countdown == 0,
+            musicSpeed()
+        );
         int bg = BG[home ? 0 : Math.min(BG.length - 1, g.level - 1)];
         float k = 1 - (float) Math.exp(-3 * dt);
         bgR += (((bg >> 16) & 255) - bgR) * k;
