@@ -27,6 +27,8 @@ class LabScreen {
         mainBtn = new RectF(),
         homeBtn = new RectF(),
         quitBtn = new RectF(),
+        undoBtn = new RectF(),
+        piecesBtn = new RectF(),
         abandonBtn = new RectF(),
         assistBtn = new RectF(),
         rerollBtn = new RectF(),
@@ -35,6 +37,8 @@ class LabScreen {
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] deckCards = new RectF[Lab.MAX_DECK];
     Lab run;
+    String undoSnap;
+    boolean viewing;
     boolean mother;
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, assist;
@@ -89,8 +93,26 @@ class LabScreen {
         paused = !mother;
     }
 
+    boolean canUndo() {
+        return undoSnap != null && !run.undoUsed && !run.boss() && playing();
+    }
+
+    void undo() {
+        Save s = Save.decode(undoSnap, Lab.class);
+        undoSnap = null;
+        if (s == null) return;
+        run = (Lab) s.run;
+        run.undoUsed = true;
+        popup = 0;
+        saveNow();
+        savedAs = fingerprint();
+        fx.sound(Feedback.ROTATE);
+    }
+
     void restart() {
         run = new Lab(new Random());
+        undoSnap = null;
+        viewing = false;
         paused = intro = false;
         mother = true;
         upgrade = -1;
@@ -110,13 +132,14 @@ class LabScreen {
     void back() {
         if (run.phase == Lab.WON || run.phase == Lab.LOST) v.goHome();
         else if (paused) paused = false;
+        else if (viewing) viewing = false;
         else if (target != null) target = null;
         else if (upgrade >= 0) upgrade = -1;
         else pause();
     }
 
     boolean playing() {
-        return run.phase == Lab.PLAY && !paused && !intro && !mother;
+        return run.phase == Lab.PLAY && !paused && !intro && !mother && !viewing;
     }
 
     void layout() {
@@ -135,7 +158,9 @@ class LabScreen {
             float l = 4 * u + i * (cw + 4 * u);
             handCards[i].set(l, bottom + 2.5f * u, l + cw, bottom + 26 * u);
         }
-        placeBtn.set(w / 2 - 28 * u, bottom + 29 * u, w / 2 + 28 * u, bottom + 43 * u);
+        placeBtn.set(w / 2 - 24 * u, bottom + 29 * u, w / 2 + 24 * u, bottom + 43 * u);
+        undoBtn.set(3 * u, placeBtn.top, placeBtn.left - 2 * u, placeBtn.bottom);
+        piecesBtn.set(placeBtn.right + 2 * u, placeBtn.top, w - 3 * u, placeBtn.bottom);
         menuBtn.set(w - 15 * u, top + 2 * u, w - 3 * u, top + 14 * u);
         float cy = top + h * .5f;
         mainBtn.set(w / 2 - 33 * u, cy + 28 * u, w / 2 + 33 * u, cy + 45 * u);
@@ -243,6 +268,18 @@ class LabScreen {
             if (phaseMs > 700) rewardTap(x, y);
             return;
         }
+        if (viewing) {
+            viewing = false;
+            return;
+        }
+        if (hit(piecesBtn, x, y)) {
+            viewing = true;
+            return;
+        }
+        if (!run.boss() && undoBtn.contains(downX, downY)) {
+            if (undoBtn.contains(x, y) && canUndo()) undo();
+            return;
+        }
         for (int i = 0; i < run.hand.size(); i++) if (hit(handCards[i], x, y)) {
             if (run.select(i)) fx.sound(Feedback.ROTATE);
             return;
@@ -263,7 +300,9 @@ class LabScreen {
     }
 
     void place() {
+        undoSnap = run.undoUsed || run.boss() ? null : new Save(run, false, false, false).encode();
         run.place();
+        if (run.phase != Lab.PLAY) undoSnap = null;
         Lab.Result res = run.last;
         if (res != null && res.lines > 0) {
             boolean big = res.lines >= 4 || res.blown > 0;
@@ -441,6 +480,7 @@ class LabScreen {
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
         if (run.phase == Lab.WON || run.phase == Lab.LOST) drawEnd(c);
+        if (viewing && !paused && run.phase == Lab.PLAY) drawPieces(c);
         if (paused) {
             dim(c, 0xe60b0f19);
             text(c, "PAUSED", w / 2, mainBtn.top - 35 * u, 13 * u, 0xffffffff);
@@ -454,6 +494,37 @@ class LabScreen {
                 assist ? "Assist: on" : "Assist: off",
                 0xff151c2e,
                 assist ? 0xff4ade80 : 0xff94a3b8
+            );
+        }
+    }
+
+    void drawPieces(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        dim(c, 0xf20b0f19);
+        text(c, "YOUR PIECES", w / 2, t + 22 * u, 8 * u, 0xffffffff);
+        text(c, "Tap anywhere to go back", w / 2, t + 32 * u, 3.6f * u, 0xff94a3b8);
+        for (int i = 0; i < run.deck.size(); i++) {
+            Lab.Piece pc = run.deck.get(i);
+            RectF b = deckCards[i];
+            boolean held = run.hand.contains(pc),
+                coming = run.draw.contains(pc);
+            p.setColor(held ? 0xff1e1b4b : coming ? 0xff151c2e : 0xff0f1420);
+            c.drawRoundRect(b, 4 * u, 4 * u, p);
+            piece(
+                c,
+                pc,
+                b.centerX(),
+                b.centerY() - 2 * u,
+                Math.min(4.6f * u, (17 * u) / Math.max(pc.width(), pc.height()))
+            );
+            text(
+                c,
+                held ? "in hand" : coming ? "coming" : "used",
+                b.centerX(),
+                b.bottom - 2.2f * u,
+                2.8f * u,
+                held ? 0xff4ade80 : coming ? 0xfffacc15 : 0xff64748b
             );
         }
     }
@@ -565,13 +636,23 @@ class LabScreen {
             }
             if (run.boss()) text(
                 c,
-                "tap: rotate   drag: move   flick down: drop",
+                "flick down to drop",
                 w / 2,
-                placeBtn.centerY(),
-                3.5f * u,
+                placeBtn.centerY() + u,
+                3.3f * u,
                 0xff64748b
             );
-            else button(c, placeBtn, "PLACE", 0xff4338ca, 0xffffffff);
+            else {
+                button(c, placeBtn, "PLACE", 0xff4338ca, 0xffffffff);
+                button(
+                    c,
+                    undoBtn,
+                    run.undoUsed ? "Used" : "Undo",
+                    0xff151c2e,
+                    canUndo() ? 0xffe2e8f0 : 0xff475569
+                );
+            }
+            button(c, piecesBtn, "Pieces", 0xff151c2e, 0xffe2e8f0);
         }
         if (assist && playing() && popup == 0) {
             Lab.Result pv = run.preview();
@@ -609,7 +690,8 @@ class LabScreen {
             t = v.padTop;
         if (upgrade < 0) {
             text(c, "FLOOR CLEARED", w / 2, t + 22 * u, 8.5f * u, 0xff4ade80);
-            text(c, "Pick an upgrade", w / 2, t + 34 * u, 4.6f * u, 0xff94a3b8);
+            text(c, "Pick an upgrade", w / 2, t + 32.5f * u, 4.2f * u, 0xff94a3b8);
+            text(c, run.nextUp(), w / 2, t + 39.5f * u, 3.3f * u, 0xfff87171);
             for (int i = 0; i < 3; i++) {
                 RectF b = offerCards[i];
                 int id = run.offers[i];

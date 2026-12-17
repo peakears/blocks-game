@@ -146,7 +146,7 @@ public class Lab implements java.io.Serializable {
     public int phase, floor, score, piecesLeft, hp, coins, combo, sel, rot, px, py;
     public final int[] offers = new int[3];
     public long rentMs;
-    public boolean angry;
+    public boolean angry, undoUsed;
     public String lostWhy = "";
     public Result last;
     private long fall, lock;
@@ -202,8 +202,24 @@ public class Lab implements java.io.Serializable {
         startFloor();
     }
 
+    /** What the upgrade screen says is coming after it. */
+    public String nextUp() {
+        int f = floor + 1;
+        if (f == TARGET.length) return "Next: The Landlord \u00b7 " + maxHp() + " health";
+        return (
+            "Next: floor " +
+            (f + 1) +
+            " \u00b7 " +
+            Math.round(TARGET[f] * scale) +
+            " points \u00b7 " +
+            PIECES[f] +
+            " pieces"
+        );
+    }
+
     void startFloor() {
         phase = PLAY;
+        undoUsed = false;
         score = combo = 0;
         last = null;
         board = new int[H][W];
