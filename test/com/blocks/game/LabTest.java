@@ -216,6 +216,20 @@ public class LabTest {
     }
 
     @Test
+    public void motherGivesABomb() {
+        l.bless(1);
+        assertEquals(BOMB, i.cells.get(0).socket);
+        assertEquals(7, l.deck.size());
+    }
+
+    @Test
+    public void riskyGiftGivesTwoBombsAndRaisesTargets() {
+        l.bless(2);
+        assertEquals(8, l.deck.size());
+        assertEquals(150, l.target());
+    }
+
+    @Test
     public void targetsOnlyGoUp() {
         for (int k = 1; k < TARGET.length; k++) assertTrue(TARGET[k] > TARGET[k - 1]);
     }

@@ -15,6 +15,8 @@ public interface Feedback {
         IRISH = 1,
         FUNK = 2,
         GRIEG = 3;
+    /** Whichever song is picked for the home screen. */
+    int HOME = -1;
     void sound(int id);
     void vibrate(int ms);
     /** Called every frame; speed is a playback rate multiplier. */

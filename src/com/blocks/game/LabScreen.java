@@ -33,6 +33,8 @@ class LabScreen {
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] deckCards = new RectF[Lab.MAX_DECK];
     Lab run;
+    boolean mother;
+    final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, assist;
     int upgrade = -1;
     Lab.Piece target;
@@ -54,6 +56,7 @@ class LabScreen {
     void restart() {
         run = new Lab(new Random());
         paused = intro = false;
+        mother = true;
         upgrade = -1;
         target = null;
         ptr = -1;
@@ -76,7 +79,7 @@ class LabScreen {
     }
 
     boolean playing() {
-        return run.phase == Lab.PLAY && !paused && !intro;
+        return run.phase == Lab.PLAY && !paused && !intro && !mother;
     }
 
     void layout() {
@@ -173,6 +176,15 @@ class LabScreen {
         }
         if (hit(menuBtn, x, y)) {
             pause();
+            return;
+        }
+        if (mother) {
+            if (phaseMs > 500) for (int i = 0; i < 3; i++) if (hit(giftCards[i], x, y)) {
+                run.bless(i);
+                mother = false;
+                phaseMs = 0;
+                fx.sound(Feedback.CLEAR);
+            }
             return;
         }
         if (intro) {
@@ -302,7 +314,7 @@ class LabScreen {
         int track = Feedback.KOROBEINIKI;
         if (run.boss()) {
             track = Feedback.GRIEG;
-            speed = 1 + .3f * (1 - run.hp / (float) Lab.BOSS_HP);
+            speed = 1 + .3f * (1 - run.hp / (float) run.maxHp());
         }
         fx.music(
             track,
@@ -370,6 +382,7 @@ class LabScreen {
             c.drawRoundRect(menuBtn, 3 * u, 3 * u, p);
             text(c, "II", menuBtn.centerX(), menuBtn.centerY() + 2 * u, 5.4f * u, 0xffe2e8f0);
         }
+        if (mother && !paused) drawMother(c);
         if (intro && !paused) {
             dim(c, 0xe60b0f19);
             float y = mainBtn.top;
@@ -407,7 +420,7 @@ class LabScreen {
                 4.4f * u,
                 0xfff87171
             );
-            bar(c, 6 * u, t + 10 * u, w * .8f, 5 * u, run.hp / (float) Lab.BOSS_HP, 0xffef4444);
+            bar(c, 6 * u, t + 10 * u, w * .8f, 5 * u, run.hp / (float) run.maxHp(), 0xffef4444);
             text(c, run.hp + " HP", w * .43f, t + 14 * u, 3.5f * u, 0xffffffff);
             text(
                 c,
@@ -635,6 +648,39 @@ class LabScreen {
             text(c, Lab.DESC[upgrade], w / 2, skipBtn.top - 8 * u, 3.4f * u, 0xff94a3b8);
         }
         button(c, skipBtn, "Back", 0xff1e293b, 0xffe2e8f0);
+    }
+
+    void drawMother(Canvas c) {
+        float w = v.getWidth(),
+            t = v.padTop;
+        p.setColor(0xfa0b0f19);
+        r.set(0, t + 16 * u, w, v.getHeight());
+        c.drawRect(r, p);
+        text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
+        text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
+        String say = Mother.line(v.prefs.getString("last_run", ""));
+        int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
+        if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
+        else {
+            text(c, say.substring(0, cut), w / 2, t + 67.5f * u, 4.6f * u, 0xffe2e8f0);
+            text(c, say.substring(cut + 1), w / 2, t + 74 * u, 4.6f * u, 0xffe2e8f0);
+        }
+        int[] fill = { 0xff151c2e, 0xff1e1b4b, 0xff450a0a };
+        for (int i = 0; i < 3; i++) {
+            RectF b = giftCards[i];
+            b.set(6 * u, t + (85 + i * 30) * u, w - 6 * u, t + (111 + i * 30) * u);
+            p.setColor(fill[i]);
+            c.drawRoundRect(b, 5 * u, 5 * u, p);
+            text(c, Mother.TITLE[i], b.centerX(), b.top + 11 * u, 4.6f * u, 0xffffffff);
+            text(
+                c,
+                Mother.LAB[i],
+                b.centerX(),
+                b.top + 19.5f * u,
+                3.5f * u,
+                i == 2 ? 0xfff87171 : 0xfffacc15
+            );
+        }
     }
 
     void drawEnd(Canvas c) {

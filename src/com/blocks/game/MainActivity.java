@@ -16,7 +16,7 @@ public class MainActivity extends Activity implements Feedback {
     GameView v;
     SoundPool pool;
     int[] ids = new int[9];
-    MediaPlayer[] players = new MediaPlayer[4];
+    MediaPlayer[] players = new MediaPlayer[9];
     int currentTrack;
     float musicSpeed = 1;
     boolean resumed;
@@ -41,7 +41,17 @@ public class MainActivity extends Activity implements Feedback {
         };
         for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-        int[] tracks = { R.raw.music, R.raw.music_irish, R.raw.music_funk, R.raw.music_grieg };
+        int[] tracks = {
+            R.raw.music,
+            R.raw.music_irish,
+            R.raw.music_funk,
+            R.raw.music_grieg,
+            R.raw.music_box,
+            R.raw.music_lofi,
+            R.raw.music_metal,
+            R.raw.music_xmas,
+            R.raw.music_home,
+        };
         for (int i = 0; i < tracks.length; i++) {
             players[i] = MediaPlayer.create(this, tracks[i]);
             if (players[i] != null) {
@@ -72,11 +82,16 @@ public class MainActivity extends Activity implements Feedback {
     }
 
     public void music(int track, boolean playing, float speed) {
+        // the home and in-game themes are whichever songs are picked in the jukebox
+        boolean theme = track == KOROBEINIKI || track == HOME;
+        if (theme) track = playerFor(
+            track == HOME ? prefs.getInt("home_song", Notes.CLIMB) : prefs.getInt("song", 0)
+        );
         if (track != currentTrack) {
             MediaPlayer old = players[currentTrack];
             if (old != null && old.isPlaying()) old.pause();
             // powerup songs always start from the top
-            if (track != KOROBEINIKI && players[track] != null) players[track].seekTo(0);
+            if (!theme && players[track] != null) players[track].seekTo(0);
             currentTrack = track;
             musicSpeed = -1;
         }
@@ -97,6 +112,11 @@ public class MainActivity extends Activity implements Feedback {
                 // some devices reject speed changes; keep playing at the current speed
             }
         }
+    }
+
+    int playerFor(int song) {
+        if (song == Notes.CLIMB) return 8;
+        return song > 0 && song < Notes.CLIMB ? song + 3 : KOROBEINIKI;
     }
 
     @Override

@@ -59,3 +59,25 @@ Never stop the game to explain it. Let players piece it together.
 
 - The song is from Grieg's music for _Peer Gynt_, a play by Henrik Ibsen. Peer wanders into the hall of a troll king and barely escapes.
 - Grieg really did dislike the piece, and said in a letter that he could hardly bear to listen to it.
+
+## The mother and the two songs
+
+Planned for after 0.4.0. Only the home theme and her starting gift exist so far.
+
+There are two songs. _In the Hall of the Mountain King_ is the curse. _The Climb_ (the home screen theme) is what Grieg's mother used to sing to him, before he wrote the one that trapped him.
+
+She has waited at the bottom of the tower for 150 years. She can't make the climb, so she gives things to anyone who will.
+
+| Moment        | What we hear or see                                                 |
+| ------------- | ------------------------------------------------------------------- |
+| Home screen   | The Climb. It means nothing to the player yet                       |
+| With her      | The Climb, warmer and slower                                        |
+| Floor 1       | Mountain King, barely audible, through the ceiling                  |
+| Each floor up | Louder and faster                                                   |
+| The Landlord  | Loud enough that you understand why he came up to complain          |
+| Grieg's fight | Full insanity. It never stops speeding up                           |
+| Grieg beaten  | Total silence. "...thank you."                                      |
+| Credits       | The Climb comes back very quietly, hummed. Now you know whose it is |
+| The next run  | Her chair is empty. She went upstairs                               |
+
+Don't explain the connection before the credits.

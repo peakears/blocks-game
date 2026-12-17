@@ -13,11 +13,11 @@ About 20 minutes. 12 floors: three acts of three puzzle rounds and a boss, with 
 - **Puzzle floors** have no gravity. You get a limited number of pieces to hit a target score, see the next 3 pieces, and press Place to lock one in. No undo and no hold slot by default.
 - **Boss floors** have gravity and show 1 piece ahead. Your score is damage against the boss's health bar. At half health they enter a second phase.
 
-Every clear scores points x mult. Base points: single 10, double 30, triple 60, Tetris 120.
+Every clear scores points x mult. Base points: single 10, double 30, triple 60, Crescendo (four lines) 120.
 
 ## Charms, Tools and Mods
 
-- **Charms** are passive, 5 slots. For example Purist: +4 mult on Tetrises.
+- **Charms** are passive, 5 slots. For example Purist: +4 mult on Crescendos.
 - **Tools** are single use. The Party mode powerups become Tools.
 - **Mods** permanently change your bag or your rules, such as removing S-pieces or unlocking a hold slot.
 
@@ -41,14 +41,26 @@ Turn down five of his deals in a row and he becomes a secret boss.
 
 ## Bosses
 
-| Boss         | The rule it breaks                                         |
-| ------------ | ---------------------------------------------------------- |
-| The Janitor  | Sweeps your board one column left every 15 seconds         |
-| The Landlord | Raises the floor every 20 seconds. Clear lines to pay rent |
-| The Magician | Hides your next piece, and sometimes lies about it         |
-| The Referee  | Singles don't count                                        |
-| Edvard Grieg | Music and gravity speed up, then the board flips           |
+| Boss         | The rule it breaks                                                         |
+| ------------ | -------------------------------------------------------------------------- |
+| The Janitor  | Sweeps your board one column left every 15 seconds                         |
+| The Landlord | Raises the floor every 9 seconds (5.5 when angry). Clear lines to pay rent |
+| The Magician | Hides your next piece, and sometimes lies about it                         |
+| The Referee  | Singles don't count                                                        |
+| Edvard Grieg | Music and gravity speed up, then the board flips                           |
 
 ## Between runs
 
 New Charms and Mods unlock, along with starting bags: The Regular, The Architect, The Degenerate, The Irishman and The Composer. No permanent stat upgrades. A first win unlocks Endless and Hard, and beating Hard unlocks Grieg Mode.
+
+## Tower difficulty targets
+
+For a player who knows the game, the share of runs that should get past each floor:
+
+| Floor 1 | Floor 2 | Floor 3 | The Landlord |
+| ------- | ------- | ------- | ------------ |
+| 80%     | 55%     | 35%     | 20%          |
+
+The numbers in `Rogue.java` were tuned with a bot (two-piece lookahead) to land close to this. Bot
+results are a starting point; playtests decide. When retuning, look for a floor where runs pile up
+and die: that floor is a wall.

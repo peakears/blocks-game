@@ -32,7 +32,7 @@ public class AwardsTest {
     @Test
     public void noLines() {
         g.lines = 0;
-        expect("Technically played Tetris", 120000);
+        expect("Technically played", 120000);
     }
 
     @Test

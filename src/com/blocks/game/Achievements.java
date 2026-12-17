@@ -58,7 +58,7 @@ public final class Achievements {
     // Targets are easy to tweak. theme is an index into THEMES, or -1 for bragging rights.
     static final Achievement[] ALL = {
         new Achievement("Handheld", "Clear 100 lines", LINES, 100, 1),
-        new Achievement("Electric", "Get 25 Tetrises", TETRISES, 25, 2),
+        new Achievement("Electric", "Get 25 Crescendos", TETRISES, 25, 2),
         new Achievement("Party animal", "Set off 50 powerups", POWERUPS, 50, 3),
         new Achievement("Luck of the Irish", "Set off 10 clovers", CLOVERS, 10, 4),
         new Achievement("Mountain King", "Survive Grieg 5 times", GRIEGS, 5, 5),
@@ -154,6 +154,14 @@ public final class Achievements {
             0x0d1f33,
             new int[] {
                 0xff15803d, 0xffd4a017, 0xffb91c1c, 0xff22a34a, 0xffe11d48, 0xff1d4ed8, 0xffdc2626,
+            }
+        ),
+        new Theme(
+            "New Year's",
+            0x06040f,
+            0x120d24,
+            new int[] {
+                0xffe5e7eb, 0xfffde047, 0xffd4a017, 0xfff5d0fe, 0xfff59e0b, 0xff93c5fd, 0xfffef3c7,
             }
         ),
     };

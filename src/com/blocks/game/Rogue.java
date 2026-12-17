@@ -11,11 +11,11 @@ public class Rogue {
         LOST = 3;
 
     // Balance knobs, all in one place for playtesting.
-    static final int[] TARGET = { 100, 220, 400 };
-    static final int PIECES = 30;
-    static final int BOSS_HP = 900;
-    static final long RENT_MS = 20000,
-        ANGRY_RENT_MS = 13000,
+    static final int[] TARGET = { 150, 420, 1050 };
+    static final int[] PIECES = { 30, 28, 26 };
+    static final int BOSS_HP = 15000;
+    static final long RENT_MS = 9000,
+        ANGRY_RENT_MS = 5500,
         RENT_PER_LINE_MS = 3000;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
@@ -43,7 +43,7 @@ public class Rogue {
         "Cheapskate",
     };
     public static final String[] DESC = {
-        "Tetrises get +4 mult",
+        "Crescendos get +4 mult",
         "+1 mult per red block in a cleared line",
         "Clearing the bottom row scores triple",
         "+10 mult on your last 5 pieces of a floor",
@@ -51,6 +51,16 @@ public class Rogue {
         "Doubles get +3 mult",
         "+2 mult per empty Charm slot",
         "+1 mult per 5 coins held, up to +6",
+    };
+    public static final String[] ICON = {
+        "\uD83D\uDC8E",
+        "\uD83D\uDEA9",
+        "\uD83D\uDCE6",
+        "\u23F0",
+        "\uD83C\uDFBB",
+        "\uD83C\uDF66",
+        "\uD83C\uDF43",
+        "\uD83D\uDC37",
     };
     public static final int[] PRICE = { 7, 6, 7, 6, 10, 6, 8, 5 };
 
@@ -74,14 +84,33 @@ public class Rogue {
     }
 
     public int target() {
-        return boss() ? BOSS_HP : TARGET[floor];
+        return boss() ? maxHp() : Math.round(TARGET[floor] * scale);
+    }
+
+    float scale = 1;
+
+    public int maxHp() {
+        return Math.round(BOSS_HP * scale);
+    }
+
+    /** Grieg's mother's gift, taken before floor 1. 0: coins, 1: a Charm, 2: a rare Charm, harder. */
+    public void bless(int choice) {
+        if (choice == 0) {
+            coins += Mother.COINS;
+            return;
+        }
+        boolean rare = choice == 2;
+        ArrayList<Integer> pool = new ArrayList<Integer>();
+        for (int i = 0; i < NAME.length; i++) if (PRICE[i] >= 8 == rare && !has(i)) pool.add(i);
+        charms.add(pool.get(rng.nextInt(pool.size())));
+        if (rare) scale = Mother.RISK;
     }
 
     void startFloor() {
         phase = PLAY;
         score = lastPoints = lastMult = 0;
-        piecesLeft = PIECES;
-        hp = BOSS_HP;
+        piecesLeft = boss() ? 0 : PIECES[floor];
+        hp = maxHp();
         angry = false;
         rentMs = RENT_MS;
         g.look = boss() ? 0 : 2;
@@ -151,7 +180,7 @@ public class Rogue {
             if (boss()) {
                 hp = Math.max(0, hp - gained);
                 rentMs += RENT_PER_LINE_MS * n;
-                if (hp <= BOSS_HP / 2 && !angry) {
+                if (hp <= maxHp() / 2 && !angry) {
                     angry = true;
                     rentMs = Math.min(rentMs, ANGRY_RENT_MS);
                 }
