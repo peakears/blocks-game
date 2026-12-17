@@ -44,7 +44,7 @@ Turn down five of his deals in a row and he becomes a secret boss.
 | Boss         | The rule it breaks                                                                                  |
 | ------------ | --------------------------------------------------------------------------------------------------- |
 | The Janitor  | Sweeps your board one column left every 15 seconds                                                  |
-| The Landlord | Turn-based. Clear 2 lines before rent is due or take junk and a strike. 3 strikes: 30s in real time |
+| The Landlord | Turn-based. Clear 2 lines before rent is due or take junk and a strike. 3 strikes: 15s in real time |
 | The Magician | Hides your next piece, and sometimes lies about it                                                  |
 | The Referee  | Singles don't count                                                                                 |
 | Edvard Grieg | Music and gravity speed up, then the board flips                                                    |

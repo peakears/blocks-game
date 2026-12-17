@@ -154,7 +154,7 @@ public class RogueTest {
     public void shopSaysWhatIsNext() {
         assertEquals("Next: floor 2 \u00b7 420 points \u00b7 28 pieces", r.nextUp());
         r.floor = 2;
-        assertEquals("Next: The Landlord \u00b7 15000 health", r.nextUp());
+        assertEquals("Next: The Landlord \u00b7 5000 health", r.nextUp());
     }
 
     @Test
@@ -183,7 +183,7 @@ public class RogueTest {
         assertTrue(Rogue.PRICE[r.charms.get(0)] >= 8);
         assertEquals(188, r.target());
         boss();
-        assertEquals(18750, r.hp);
+        assertEquals(6250, r.hp);
     }
 
     @Test

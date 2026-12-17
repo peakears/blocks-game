@@ -15,18 +15,18 @@ public class Rogue implements java.io.Serializable {
     // Balance knobs, all in one place for playtesting.
     static final int[] TARGET = { 150, 420, 1050 };
     static final int[] PIECES = { 30, 28, 26 };
-    static final int BOSS_HP = 15000;
+    static final int BOSS_HP = 5000;
     // The Landlord is turn-based: clear RENT_LINES before the rent is due or take junk and a strike.
     static final int RENT_LINES = 2,
-        RENT_PIECES = 5,
-        ANGRY_RENT_PIECES = 4,
+        RENT_PIECES = 6,
+        ANGRY_RENT_PIECES = 5,
         RENT_ROWS = 2,
         ANGRY_RENT_ROWS = 3,
         STRIKES = 3,
         STUN_PIECES = 5;
     // Three strikes and time unfreezes.
     static final long NOTICE_MS = 3500,
-        FRENZY_MS = 30000,
+        FRENZY_MS = 15000,
         FRENZY_JUNK_MS = 6000;
     static final int FRENZY_LEVEL = 6;
     public static final int TURNS = 0,
