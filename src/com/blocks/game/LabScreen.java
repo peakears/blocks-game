@@ -55,6 +55,20 @@ class LabScreen {
     LabScreen(GameView v, Feedback fx) {
         this.v = v;
         this.fx = fx;
+        final android.content.SharedPreferences prefs = v.prefs;
+        slot = new SaveSlot(
+            new SaveSlot.Store() {
+                public String get(String key) {
+                    return prefs.getString(key, "");
+                }
+
+                public void put(String key, String value) {
+                    prefs.edit().putString(key, value).apply();
+                }
+            },
+            SAVE,
+            Lab.class
+        );
         assist = v.prefs.getBoolean("assist", false);
         for (int i = 0; i < deckCards.length; i++) deckCards[i] = new RectF();
         restart();
@@ -62,13 +76,18 @@ class LabScreen {
 
     static final String SAVE = "save_lab";
     long savedAs;
+    SaveSlot slot;
+    /** How long left to tell the player their saved run couldn't be loaded. */
+    long brokenMs;
 
     void saveNow() {
-        android.content.SharedPreferences.Editor e = v.prefs.edit();
         boolean over = run.phase == Lab.WON || run.phase == Lab.LOST;
-        e.putString(SAVE, over ? "" : new Save(run, mother, false, intro).encode());
-        e.putInt(SAVE + "_floor", over ? 0 : run.floor + 1);
-        e.apply();
+        if (over) slot.clear();
+        else slot.write(new Save(run, mother, false, intro));
+        v.prefs
+            .edit()
+            .putInt(SAVE + "_floor", over ? 0 : run.floor + 1)
+            .apply();
     }
 
     /** Changes whenever something worth keeping has happened. */
@@ -83,8 +102,17 @@ class LabScreen {
 
     /** Picks up the saved run, paused, if there is one. */
     void resumeSaved() {
-        Save s = Save.decode(v.prefs.getString(SAVE, ""), Lab.class);
-        if (s == null) return;
+        Save s = slot.load();
+        if (s == null) {
+            if (slot.broken) {
+                brokenMs = 7000;
+                v.prefs
+                    .edit()
+                    .putInt(SAVE + "_floor", 0)
+                    .apply();
+            }
+            return;
+        }
         run = (Lab) s.run;
         mother = s.mother;
 
@@ -111,7 +139,7 @@ class LabScreen {
     }
 
     void restart() {
-        run = new Lab(new Random());
+        run = new Lab(new Rng(new Random().nextLong()));
         undoSnap = null;
         viewing = false;
         paused = intro = false;
@@ -235,9 +263,9 @@ class LabScreen {
                     abandonArmed = true;
                     return;
                 }
+                slot.clear();
                 v.prefs
                     .edit()
-                    .putString(SAVE, "")
                     .putInt(SAVE + "_floor", 0)
                     .apply();
                 v.goHome();
@@ -422,6 +450,7 @@ class LabScreen {
     }
 
     void update(long ms) {
+        brokenMs = Math.max(0, brokenMs - ms);
         phaseMs += ms;
         if (fingerprint() != savedAs) {
             savedAs = fingerprint();
@@ -515,6 +544,17 @@ class LabScreen {
         }
         if (run.phase == Lab.WON || run.phase == Lab.LOST) drawEnd(c);
         if (viewing && !paused && run.phase == Lab.PLAY) drawPieces(c);
+        if (brokenMs > 0) {
+            float mid = v.getWidth() / 2f;
+            text(
+                c,
+                "Sorry, we couldn't load your saved run.",
+                mid,
+                v.padTop + 10 * u,
+                3.8f * u,
+                0xfffca5a5
+            );
+        }
         if (paused) {
             dim(c, 0xe60b0f19);
             text(c, "PAUSED", w / 2, mainBtn.top - 35 * u, 13 * u, 0xffffffff);

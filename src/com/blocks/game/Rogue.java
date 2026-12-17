@@ -3,9 +3,7 @@ package com.blocks.game;
 import java.util.*;
 
 /** Tower mode prototype: run state, scoring, Charms, shop and The Landlord. No Android. */
-public class Rogue implements java.io.Serializable {
-
-    private static final long serialVersionUID = 1;
+public class Rogue {
 
     public static final int PLAY = 0,
         SHOP = 1,
@@ -161,11 +159,136 @@ public class Rogue implements java.io.Serializable {
 
     public boolean angry, undoUsed;
     public String lostWhy = "";
-    private final Random rng;
+    private final Rng rng;
 
-    public Rogue(Random rng) {
+    public Rogue(Rng rng) {
         this.rng = rng;
         startFloor();
+    }
+
+    // Names used in save files. Never change one that has shipped.
+    static final String[] CHARM_ID = {
+        "purist",
+        "red_scare",
+        "basement_dweller",
+        "procrastinator",
+        "griegs_violin",
+        "double_dip",
+        "minimalist",
+        "cheapskate",
+    };
+    static final String[] POWER_ID = { "reroll", "bomb", "long_boy" };
+    static final String[] PHASE_ID = { "play", "shop", "won", "lost" };
+    static final String[] MODE_ID = { "turns", "notice", "frenzy" };
+
+    void write(Map<String, Object> m) {
+        m.put("phase", PHASE_ID[phase]);
+        m.put("floor", floor);
+        m.put("coins", coins);
+        m.put("charms", names(CHARM_ID, charms));
+        m.put("offers", names(CHARM_ID, offers));
+        m.put("swaps", swaps);
+        m.put("powerups", names(POWER_ID, bag()));
+        m.put("score", score);
+        m.put("piecesLeft", piecesLeft);
+        m.put("undoUsed", undoUsed);
+        m.put("difficulty", scale);
+        m.put("rng", rng.state());
+        Map<String, Object> b = new LinkedHashMap<String, Object>();
+        b.put("hp", hp);
+        b.put("angry", angry);
+        b.put("phase", MODE_ID[mode]);
+        b.put("strikes", strikes);
+        b.put("rentIn", rentIn);
+        b.put("rentPaid", rentPaid);
+        b.put("stun", stun);
+        b.put("noticeMs", noticeMs);
+        b.put("frenzyMs", frenzyMs);
+        b.put("junkMs", junkMs);
+        m.put("boss", b);
+        Map<String, Object> s = new LinkedHashMap<String, Object>();
+        s.put("reroll", reroll);
+        s.put("payout", payout);
+        s.put("interest", interest);
+        m.put("shop", s);
+        Map<String, Object> t = new LinkedHashMap<String, Object>();
+        t.put("bestMove", bestMove);
+        t.put("bestLines", bestLines);
+        t.put("totalLines", totalLines);
+        t.put("evictions", evictions);
+        t.put("skipped", skipped);
+        t.put("lastPoints", lastPoints);
+        t.put("lastMult", lastMult);
+        t.put("lostWhy", lostWhy);
+        m.put("stats", t);
+        m.put("countedPiece", counted);
+        g.write(m);
+    }
+
+    static Rogue read(Map<String, Object> m) {
+        Rogue r = new Rogue(new Rng(0));
+        r.phase = Save.Read.name(PHASE_ID, m, "phase", PLAY);
+        r.floor = Save.Read.num(m, "floor", 0);
+        if (r.floor < 0 || r.floor > TARGET.length) throw new IllegalArgumentException(
+            "no such floor"
+        );
+        r.coins = Save.Read.num(m, "coins", 0);
+        ids(CHARM_ID, m, "charms", r.charms);
+        ids(CHARM_ID, m, "offers", r.offers);
+        r.swaps = Save.Read.num(m, "swaps", MAX_SWAPS);
+        ids(POWER_ID, m, "powerups", r.bag());
+        r.score = Save.Read.num(m, "score", 0);
+        r.piecesLeft = Save.Read.num(m, "piecesLeft", 0);
+        r.undoUsed = Save.Read.bool(m, "undoUsed", false);
+        r.scale = Save.Read.dec(m, "difficulty", 1);
+        Map<String, Object> b = section(m, "boss");
+        r.hp = Save.Read.num(b, "hp", r.maxHp());
+        r.angry = Save.Read.bool(b, "angry", false);
+        r.mode = Save.Read.name(MODE_ID, b, "phase", TURNS);
+        r.strikes = Save.Read.num(b, "strikes", 0);
+        r.rentIn = Save.Read.num(b, "rentIn", r.rentPieces());
+        r.rentPaid = Save.Read.num(b, "rentPaid", 0);
+        r.stun = Save.Read.num(b, "stun", 0);
+        r.noticeMs = Save.Read.big(b, "noticeMs", 0);
+        r.frenzyMs = Save.Read.big(b, "frenzyMs", 0);
+        r.junkMs = Save.Read.big(b, "junkMs", FRENZY_JUNK_MS);
+        Map<String, Object> s = section(m, "shop");
+        r.reroll = Save.Read.num(s, "reroll", START_REROLL);
+        r.payout = Save.Read.num(s, "payout", 0);
+        r.interest = Save.Read.num(s, "interest", 0);
+        Map<String, Object> t = section(m, "stats");
+        r.bestMove = Save.Read.num(t, "bestMove", 0);
+        r.bestLines = Save.Read.num(t, "bestLines", 0);
+        r.totalLines = Save.Read.num(t, "totalLines", 0);
+        r.evictions = Save.Read.num(t, "evictions", 0);
+        r.skipped = Save.Read.bool(t, "skipped", false);
+        r.lastPoints = Save.Read.num(t, "lastPoints", 0);
+        r.lastMult = Save.Read.num(t, "lastMult", 0);
+        r.lostWhy = Save.Read.str(t, "lostWhy", "");
+        r.counted = Save.Read.num(m, "countedPiece", -1);
+        r.g.read(m);
+        r.rng.restore(Save.Read.big(m, "rng", r.rng.state()));
+        return r;
+    }
+
+    private static Map<String, Object> section(Map<String, Object> m, String k) {
+        Object o = m.get(k);
+        return o == null ? new LinkedHashMap<String, Object>() : Save.Read.map(o);
+    }
+
+    private static List<String> names(String[] table, List<Integer> ids) {
+        List<String> out = new ArrayList<String>();
+        for (int id : ids) out.add(table[id]);
+        return out;
+    }
+
+    /** Reads a list of names back into ids. Anything we no longer have is dropped. */
+    private static void ids(String[] table, Map<String, Object> m, String k, List<Integer> into) {
+        into.clear();
+        for (Object o : Save.Read.list(m, k)) {
+            int id = Arrays.asList(table).indexOf(o);
+            if (id >= 0) into.add(id);
+        }
     }
 
     public boolean boss() {
