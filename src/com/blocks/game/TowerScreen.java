@@ -16,6 +16,8 @@ class TowerScreen {
         menuBtn = new RectF(),
         mainBtn = new RectF(),
         homeBtn = new RectF(),
+        quitBtn = new RectF(),
+        abandonBtn = new RectF(),
         rerollBtn = new RectF(),
         nextBtn = new RectF(),
         assistBtn = new RectF();
@@ -48,6 +50,40 @@ class TowerScreen {
         restart();
     }
 
+    static final String SAVE = "save_tower";
+    long savedAs;
+
+    void saveNow() {
+        android.content.SharedPreferences.Editor e = v.prefs.edit();
+        boolean over = run.phase == Rogue.WON || run.phase == Rogue.LOST;
+        e.putString(SAVE, over ? "" : new Save(run, mother, gift, intro).encode());
+        e.putInt(SAVE + "_floor", over ? 0 : run.floor + 1);
+        e.apply();
+    }
+
+    /** Changes whenever something worth keeping has happened. */
+    long fingerprint() {
+        long f = run.phase;
+        f = f * 31 + run.floor;
+        f = f * 31 + run.coins;
+        f = f * 31 + run.score;
+        f = f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
+        return f * 31 + (mother ? 1 : 0) + (intro ? 2 : 0) + (gift ? 4 : 0);
+    }
+
+    /** Picks up the saved run, paused, if there is one. */
+    void resumeSaved() {
+        Save s = Save.decode(v.prefs.getString(SAVE, ""), Rogue.class);
+        if (s == null) return;
+        run = (Rogue) s.run;
+        mother = s.mother;
+        gift = s.gift;
+        intro = s.intro;
+        seenPhase = run.phase;
+        savedAs = fingerprint();
+        paused = !mother;
+    }
+
     void restart() {
         run = new Rogue(new Random());
         paused = intro = gift = abandonArmed = false;
@@ -61,6 +97,7 @@ class TowerScreen {
     }
 
     void pause() {
+        saveNow();
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) paused = true;
         ptr = -1;
     }
@@ -91,7 +128,9 @@ class TowerScreen {
         float cy = top + h * .5f;
         mainBtn.set(w / 2 - 33 * u, cy + 28 * u, w / 2 + 33 * u, cy + 45 * u);
         homeBtn.set(w / 2 - 33 * u, cy + 50 * u, w / 2 + 33 * u, cy + 67 * u);
-        assistBtn.set(w / 2 - 33 * u, cy + 72 * u, w / 2 + 33 * u, cy + 87 * u);
+        quitBtn.set(w / 2 - 33 * u, cy + 48 * u, w / 2 + 33 * u, cy + 62 * u);
+        abandonBtn.set(w / 2 - 33 * u, cy + 65 * u, w / 2 + 33 * u, cy + 78 * u);
+        assistBtn.set(w / 2 - 33 * u, cy + 80 * u, w / 2 + 33 * u, cy + 92 * u);
         for (int i = 0; i < 5; i++) charmChips[i].set(
             (6 + i * 11.5f) * u,
             top + 37 * u,
@@ -144,9 +183,18 @@ class TowerScreen {
     void release(float x, float y) {
         if (paused) {
             if (hit(mainBtn, x, y)) paused = abandonArmed = false;
-            else if (hit(homeBtn, x, y)) {
-                if (abandonArmed) v.goHome();
-                else abandonArmed = true;
+            else if (hit(quitBtn, x, y)) {
+                saveNow();
+                v.goHome();
+            } else if (hit(abandonBtn, x, y)) {
+                if (abandonArmed) {
+                    v.prefs
+                        .edit()
+                        .putString(SAVE, "")
+                        .putInt(SAVE + "_floor", 0)
+                        .apply();
+                    v.goHome();
+                } else abandonArmed = true;
             } else if (hit(assistBtn, x, y)) {
                 assist = !assist;
                 v.prefs.edit().putBoolean("assist", assist).apply();
@@ -262,6 +310,10 @@ class TowerScreen {
 
     void update(long ms) {
         phaseMs += ms;
+        if (fingerprint() != savedAs) {
+            savedAs = fingerprint();
+            saveNow();
+        }
         if (!paused) for (int i = 0; i < flashMs.length; i++) flashMs[i] = Math.max(
             0,
             flashMs[i] - ms
@@ -406,11 +458,12 @@ class TowerScreen {
         if (paused) {
             dim(c, 0xe60b0f19);
             text(c, "PAUSED", w / 2, mainBtn.top - 35 * u, 13 * u, 0xffffffff);
-            text(c, "Leaving ends the run", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
+            text(c, "Your run is saved", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
             button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
+            button(c, quitBtn, "Save and quit", 0xff1e293b, 0xffe2e8f0);
             button(
                 c,
-                homeBtn,
+                abandonBtn,
                 abandonArmed ? "Tap again to quit" : "Abandon run",
                 abandonArmed ? 0xff7f1d1d : 0xff1e293b,
                 abandonArmed ? 0xffffffff : 0xfff87171

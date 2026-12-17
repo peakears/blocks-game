@@ -3,7 +3,9 @@ package com.blocks.game;
 import java.util.*;
 
 /** Lab mode: a deck of customizable pieces, a hand of three, sockets and surgeries. No Android. */
-public class Lab {
+public class Lab implements java.io.Serializable {
+
+    private static final long serialVersionUID = 1;
 
     public static final int W = 10,
         H = 20;
@@ -59,7 +61,9 @@ public class Lab {
         BLAST_POINTS = 5;
     static final int GARBAGE = 8;
 
-    public static class Cell {
+    public static class Cell implements java.io.Serializable {
+
+        private static final long serialVersionUID = 1;
 
         public int x, y, socket;
         final int uid;
@@ -72,7 +76,9 @@ public class Lab {
         }
     }
 
-    public static class Piece {
+    public static class Piece implements java.io.Serializable {
+
+        private static final long serialVersionUID = 1;
 
         public int color;
         public final ArrayList<Cell> cells = new ArrayList<Cell>();
@@ -119,7 +125,9 @@ public class Lab {
     }
 
     /** What a placement did, or would do. */
-    public static class Result {
+    public static class Result implements java.io.Serializable {
+
+        private static final long serialVersionUID = 1;
 
         public int lines, points, mult, blown, coins;
         final ArrayList<Integer> shattered = new ArrayList<Integer>();
