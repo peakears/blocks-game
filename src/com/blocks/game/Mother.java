@@ -24,7 +24,8 @@ final class Mother {
     };
 
     /** What she says depends on how the last run ended. */
-    static String line(String last) {
+    static String line(String last, int runs) {
+        if (runs >= 10 && runs % 2 == 0) return "You again. Have you eaten?";
         if ("floor1".equals(last)) return "That was quick.";
         if ("landlord".equals(last)) return "I never liked that man.";
         if ("won".equals(last)) return "You look taller.";

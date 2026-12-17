@@ -121,7 +121,7 @@ public class GameView extends View {
         bgR = 0x0b,
         bgG = 0x0f,
         bgB = 0x19;
-    float shake, flash, trail, popup;
+    float shake, flash, trail, popup, shownScore;
     String popText = "",
         popSub = "";
     int padTop, padBottom;
@@ -791,8 +791,8 @@ public class GameView extends View {
                 popSub = "";
             }
             popup = popText.length() > 0 ? 1 : 0;
+            shake = Math.max(shake, Juice.shake(n, g.combo));
             if (n == 4) {
-                shake = 1;
                 fx.sound(
                     theme == Gold.CHRISTMAS
                         ? Feedback.JINGLE
@@ -802,7 +802,7 @@ public class GameView extends View {
                 );
                 fx.vibrate(120);
             } else {
-                fx.sound(Feedback.CLEAR);
+                fx.sound(Feedback.CLEAR, Juice.pitch(g.combo));
                 fx.vibrate(50);
             }
         } else if ((ev & (Game.DROP | Game.LOCK)) != 0) fx.sound(Feedback.DROP);
@@ -1560,12 +1560,13 @@ public class GameView extends View {
                 updateDanger(ms);
             }
         }
+        fx.muffle(!home && paused);
         if (home) fx.music(
             page == JUKEBOX && !homeTab ? Feedback.KOROBEINIKI : Feedback.HOME,
             true,
             1
         );
-        else fx.music(musicTrack(), !paused && !finished && countdown == 0, musicSpeed());
+        else fx.music(musicTrack(), !finished && countdown == 0, musicSpeed());
         int bg =
             theme != 0
                 ? Achievements.THEMES[theme].bg
@@ -1769,7 +1770,8 @@ public class GameView extends View {
             );
         } else {
             text(c, "SCORE", 14 * u, t + 8 * u, 4 * u, 0xff94a3b8);
-            text(c, "" + g.score, 14 * u, t + 17 * u, 6.5f * u, 0xffffffff);
+            shownScore = Juice.count(shownScore, g.score, dt);
+            text(c, "" + (int) shownScore, 14 * u, t + 17 * u, 6.5f * u, 0xffffffff);
             text(c, mode == BLITZ ? "TIME" : "LEVEL", 39 * u, t + 8 * u, 4 * u, 0xff94a3b8);
             long left = BLITZ_MS - elapsed;
             text(

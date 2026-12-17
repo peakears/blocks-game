@@ -25,7 +25,10 @@ class TowerScreen {
     Rogue run;
     boolean mother;
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
-    boolean paused, intro, gift;
+    boolean paused, intro, gift, abandonArmed;
+    float shake, shownScore;
+    final long[] flashMs = new long[8];
+    final Random rng = new Random();
     int tip = -1;
     long tipMs;
     final RectF[] charmChips = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
@@ -47,7 +50,8 @@ class TowerScreen {
 
     void restart() {
         run = new Rogue(new Random());
-        paused = intro = gift = false;
+        paused = intro = gift = abandonArmed = false;
+        shake = shownScore = 0;
         tip = -1;
         mother = true;
         sellArmed = ptr = -1;
@@ -63,7 +67,7 @@ class TowerScreen {
 
     void back() {
         if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.goHome();
-        else if (paused) paused = false;
+        else if (paused) paused = abandonArmed = false;
         else pause();
     }
 
@@ -139,9 +143,11 @@ class TowerScreen {
 
     void release(float x, float y) {
         if (paused) {
-            if (hit(mainBtn, x, y)) paused = false;
-            else if (hit(homeBtn, x, y)) v.goHome();
-            else if (hit(assistBtn, x, y)) {
+            if (hit(mainBtn, x, y)) paused = abandonArmed = false;
+            else if (hit(homeBtn, x, y)) {
+                if (abandonArmed) v.goHome();
+                else abandonArmed = true;
+            } else if (hit(assistBtn, x, y)) {
                 assist = !assist;
                 v.prefs.edit().putBoolean("assist", assist).apply();
             }
@@ -176,7 +182,7 @@ class TowerScreen {
             return;
         }
         if (run.phase == Rogue.SHOP) {
-            if (phaseMs > 500) shopTap(x, y);
+            if (phaseMs > 1500) shopTap(x, y);
             return;
         }
         for (int i = 0; i < run.charms.size(); i++) if (hit(charmChips[i], x, y)) {
@@ -256,6 +262,10 @@ class TowerScreen {
 
     void update(long ms) {
         phaseMs += ms;
+        if (!paused) for (int i = 0; i < flashMs.length; i++) flashMs[i] = Math.max(
+            0,
+            flashMs[i] - ms
+        );
         if ((tip >= 0 && (tipMs -= ms) <= 0) || run.phase != Rogue.PLAY) tip = -1;
         if (playing()) run.tick(ms);
         if (!paused && run.has(Rogue.VIOLIN)) violinMs += ms;
@@ -264,7 +274,12 @@ class TowerScreen {
         if ((ev & Game.ROTATE) != 0) fx.sound(Feedback.ROTATE);
         if ((ev & Game.CLEAR) != 0) {
             boolean big = run.g.clearedCount == 4;
-            fx.sound(big ? Feedback.TETRIS : Feedback.CLEAR);
+            if (big) fx.sound(Feedback.TETRIS);
+            else fx.sound(Feedback.CLEAR, Juice.pitch(run.g.combo));
+            shake = Juice.shake(run.g.clearedCount, run.g.combo);
+            for (int i = 0; i < flashMs.length; i++) if ((run.lastFired & (1 << i)) != 0) flashMs[
+                i
+            ] = 900;
             fx.vibrate(big ? 120 : 50);
             popText =
                 run.lastPoints + " \u00d7 " + run.lastMult + " = " + run.lastPoints * run.lastMult;
@@ -277,6 +292,7 @@ class TowerScreen {
             seenPhase = run.phase;
             if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.prefs
                 .edit()
+                .putInt("runs", v.prefs.getInt("runs", 0) + 1)
                 .putString(
                     "last_run",
                     run.phase == Rogue.WON
@@ -308,7 +324,11 @@ class TowerScreen {
                 run.floor + (run.phase == Rogue.PLAY ? 1 : run.phase == Rogue.LOST ? 1 : 2);
             v.towerReached(Math.min(4, reached));
         }
-        boolean sounding = playing() || (run.phase == Rogue.SHOP && !paused);
+        boolean sounding =
+            playing() ||
+            run.phase == Rogue.SHOP ||
+            (paused && run.phase == Rogue.PLAY && !intro && !mother && !gift);
+        fx.muffle(paused);
         float speed = 1;
         int track = Feedback.KOROBEINIKI;
         if (run.boss()) {
@@ -351,8 +371,19 @@ class TowerScreen {
         layout();
         float w = v.getWidth();
         c.drawColor(run.boss() ? 0xff160b12 : 0xff0b0f19);
-        if (run.phase == Rogue.SHOP) drawShop(c);
-        else drawBoard(c, dt);
+        if (!paused) shownScore = Juice.count(shownScore, run.score, dt);
+        // hold on the board for a moment so the winning clear can land
+        if (run.phase == Rogue.SHOP && phaseMs > 1300) drawShop(c);
+        else {
+            c.save();
+            if (shake > .01f && !paused) c.translate(
+                (rng.nextFloat() - .5f) * shake * cell * .6f,
+                (rng.nextFloat() - .5f) * shake * cell * .6f
+            );
+            drawBoard(c, dt);
+            c.restore();
+            if (!paused) shake *= (float) Math.exp(-7 * dt);
+        }
         if (run.phase != Rogue.WON && run.phase != Rogue.LOST) {
             p.setColor(0xff1e293b);
             c.drawRoundRect(menuBtn, 3 * u, 3 * u, p);
@@ -377,7 +408,13 @@ class TowerScreen {
             text(c, "PAUSED", w / 2, mainBtn.top - 35 * u, 13 * u, 0xffffffff);
             text(c, "Leaving ends the run", w / 2, mainBtn.top - 17 * u, 4.4f * u, 0xff94a3b8);
             button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
-            button(c, homeBtn, "Abandon run", 0xff1e293b, 0xfff87171);
+            button(
+                c,
+                homeBtn,
+                abandonArmed ? "Tap again to quit" : "Abandon run",
+                abandonArmed ? 0xff7f1d1d : 0xff1e293b,
+                abandonArmed ? 0xffffffff : 0xfff87171
+            );
             button(
                 c,
                 assistBtn,
@@ -428,16 +465,15 @@ class TowerScreen {
                 4.4f * u,
                 0xff94a3b8
             );
-            text(c, run.score + " / " + run.target(), w * .41f, t + 20 * u, 9 * u, 0xffffffff);
-            bar(
+            text(
                 c,
-                6 * u,
-                t + 24 * u,
-                w * .76f,
-                3 * u,
-                run.score / (float) run.target(),
-                0xff4ade80
+                (int) shownScore + " / " + run.target(),
+                w * .41f,
+                t + 20 * u,
+                9 * u,
+                0xffffffff
             );
+            bar(c, 6 * u, t + 24 * u, w * .76f, 3 * u, shownScore / run.target(), 0xff4ade80);
             text(
                 c,
                 run.piecesLeft + (run.piecesLeft == 1 ? " piece left" : " pieces left"),
@@ -514,8 +550,8 @@ class TowerScreen {
             text(c, popText, w / 2, by + cell * (6 + 2 * popup), 9 * u, al | 0xfacc15);
             if (!paused) popup = Math.max(0, popup - dt * .7f);
         }
+        if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) drawCharms(c);
         if (run.phase != Rogue.PLAY) return;
-        drawCharms(c);
         if (run.boss()) text(
             c,
             "tap: rotate   drag: move   flick down: drop",
@@ -607,7 +643,7 @@ class TowerScreen {
         c.drawRect(r, p);
         text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
         text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
-        String say = Mother.line(v.prefs.getString("last_run", ""));
+        String say = Mother.line(v.prefs.getString("last_run", ""), v.prefs.getInt("runs", 0));
         int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
         if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
         else {
@@ -635,14 +671,22 @@ class TowerScreen {
     void drawCharms(Canvas c) {
         for (int i = 0; i < run.charms.size(); i++) {
             RectF b = charmChips[i];
+            float f = flashMs[run.charms.get(i)] / 900f,
+                pop = 2.2f * u * f * f;
+            if (f > 0) {
+                p.setColor(((int) (220 * f) << 24) | 0xfacc15);
+                r.set(b.left - pop - u, b.top - pop - u, b.right + pop + u, b.bottom + pop + u);
+                c.drawRoundRect(r, 4 * u, 4 * u, p);
+            }
             p.setColor(tip == i ? 0xff4338ca : 0xff1e1b4b);
-            c.drawRoundRect(b, 3 * u, 3 * u, p);
+            r.set(b.left - pop, b.top - pop, b.right + pop, b.bottom + pop);
+            c.drawRoundRect(r, 3 * u, 3 * u, p);
             text(
                 c,
                 Rogue.ICON[run.charms.get(i)],
                 b.centerX(),
-                b.centerY() + 2.1f * u,
-                6 * u,
+                b.centerY() + 2.1f * u + pop * .4f,
+                6 * u + pop,
                 0xffffffff
             );
         }
@@ -716,6 +760,17 @@ class TowerScreen {
                 0xff94a3b8
             );
         }
+        String[] move = { "", "Single", "Double", "Triple", "Crescendo" };
+        text(
+            c,
+            run.bestMove == 0
+                ? "Best move: we don't have to talk about it"
+                : "Best move: " + move[run.bestLines] + " for " + run.bestMove,
+            w / 2,
+            y - 5 * u,
+            3.8f * u,
+            0xfffacc15
+        );
         if (phaseMs < 900) return;
         button(c, mainBtn, "Go again", 0xff4338ca, 0xffffffff);
         button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);

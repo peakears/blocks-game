@@ -18,6 +18,10 @@ public interface Feedback {
     /** Whichever song is picked for the home screen. */
     int HOME = -1;
     void sound(int id);
+    /** Same, at a different pitch. */
+    void sound(int id, float rate);
+    /** Makes the music sound like it's coming from behind a door. */
+    void muffle(boolean on);
     void vibrate(int ms);
     /** Called every frame; speed is a playback rate multiplier. */
     void music(int track, boolean playing, float speed);
