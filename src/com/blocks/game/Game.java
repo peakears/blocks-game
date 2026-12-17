@@ -17,7 +17,14 @@ public class Game {
     static final int[] SIZE = {4,4,3,3,3,3,3};
     public int[][] board = new int[H][W];
     public int type, rot, px, py, next, score, lines, level, pieces;
-    public boolean over;
+    public boolean over, zapped;
+    // what just happened, for the view to animate
+    public int events, combo, clearedCount, dropFrom, dropTo;
+    public int[] clearedRows = new int[4];
+    public int[][] clearedCells = new int[4][];
+    public int[][] dropCells;
+    public int dropX, dropType;
+    public static final int LOCK = 1, DROP = 2, CLEAR = 4, ROTATE = 8;
     private final ArrayList<Integer> bag = new ArrayList<Integer>();
     private final Random rng = new Random();
     private long fall, lock;
@@ -26,7 +33,7 @@ public class Game {
 
     public void reset() {
         board = new int[H][W];
-        score = lines = 0; level = 1; over = false;
+        score = lines = 0; level = 1; over = false; combo = events = 0;
         bag.clear();
         next = draw();
         spawn();
@@ -69,7 +76,7 @@ public class Game {
         int r = (rot + 1) % 4;
         int[][] kicks = {{0,0},{-1,0},{1,0},{-2,0},{2,0},{0,-1},{-1,-1},{1,-1},{0,1}};
         for (int[] k : kicks) if (fits(r, px + k[0], py + k[1])) {
-            rot = r; px += k[0]; py += k[1]; lock = 0; return;
+            rot = r; px += k[0]; py += k[1]; lock = 0; events |= ROTATE; return;
         }
     }
     public void softDrop() {
@@ -83,7 +90,10 @@ public class Game {
     public void hardDrop() {
         if (over) return;
         int y = ghostY();
-        score += 2 * (y - py); py = y; place();
+        score += 2 * (y - py);
+        dropFrom = py; dropTo = y; dropX = px; dropType = type; dropCells = cells(type, rot);
+        events |= DROP;
+        py = y; place();
     }
     public void tick(long ms) {
         if (over) return;
@@ -102,10 +112,13 @@ public class Game {
         for (int y = H - 1; y >= 0; y--) {
             boolean full = true;
             for (int v : board[y]) if (v == 0) { full = false; break; }
-            if (full) n++;
+            if (full) { clearedRows[n] = y; clearedCells[n] = board[y].clone(); n++; }
             else if (n > 0) board[y + n] = board[y].clone();
         }
         for (int y = 0; y < n; y++) board[y] = new int[W];
+        events |= LOCK;
+        if (n > 0) { events |= CLEAR; clearedCount = n; combo++; score += 50 * (combo - 1) * level; }
+        else combo = 0;
         int[] pts = {0,100,300,500,800};
         score += pts[n] * level; lines += n; level = 1 + lines / 10;
         spawn();

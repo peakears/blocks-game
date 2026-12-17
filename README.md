@@ -20,9 +20,10 @@ The APK is written to `build/Blocks.apk`. A signing key is generated on first bu
 To update an existing install, sign with the same key: `KEYSTORE=/path/to/key.jks ./build.sh`.
 
 ## Roadmap
-- [ ] Effects: line-clear particles, screen shake, combo popups, haptics, sound
-- [ ] Home screen
-- [ ] Modes: Sprint, Blitz, Daily, Zen
+- [x] Effects: line-clear particles, screen shake, combo popups, haptics, sound
+- [x] Home screen
+- [x] Modes: Sprint, Blitz
+- [ ] Modes: Daily, Zen
 - [ ] Achievements, themes, stats
 - [ ] Roguelike mode with perks
 - [ ] Experiments: power-ups, gravity flip, boss fights
