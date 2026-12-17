@@ -377,11 +377,11 @@ public class GameView extends View {
         float cw = (w - 18 * u) / 2;
         for (int i = 0; i < themeCards.length; i++) {
             float l = 6 * u + (i % 2) * (cw + 6 * u),
-                tt = padTop + (38 + (i / 2) * 30.5f) * u;
-            themeCards[i].set(l, tt, l + cw, tt + 28 * u);
+                tt = padTop + (38 + (i / 2) * 36.5f) * u;
+            themeCards[i].set(l, tt, l + cw, tt + 34 * u);
         }
-        keepBtn.set(6 * u, padTop + 161 * u, 6 * u + cw, padTop + 183 * u);
-        keepNyBtn.set(12 * u + cw, padTop + 161 * u, w - 6 * u, padTop + 183 * u);
+        placeKeep(keepBtn, themeCards[Gold.CHRISTMAS]);
+        placeKeep(keepNyBtn, themeCards[Gold.NEW_YEAR]);
         for (int i = 0; i < songCards.length; i++) songCards[i].set(
             6 * u,
             padTop + (42 + i * 28) * u,
@@ -493,8 +493,12 @@ public class GameView extends View {
         if (page != HOME) {
             if (Math.abs(x - downX) > 10 * u || Math.abs(y - downY) > 10 * u) return;
             if (backBtn.contains(x, y)) page = HOME;
-            else if (page == THEMES && keepBtn.contains(x, y)) keepTap(Gold.CHRISTMAS);
-            else if (page == THEMES && keepNyBtn.contains(x, y)) keepTap(Gold.NEW_YEAR);
+            else if (page == THEMES && !ownsChristmas && keepBtn.contains(x, y)) keepTap(
+                Gold.CHRISTMAS
+            );
+            else if (page == THEMES && !ownsNewYear && keepNyBtn.contains(x, y)) keepTap(
+                Gold.NEW_YEAR
+            );
             else if (page == JUKEBOX) songTap(x, y);
             else if (page == THEMES) for (int i = 0; i < themeCards.length; i++) if (
                 themeCards[i].contains(x, y) && available(i)
@@ -1301,7 +1305,7 @@ public class GameView extends View {
                 c,
                 th.name,
                 b.centerX(),
-                b.top + 17.5f * u,
+                b.top + (Gold.seasonal(i) && !owns(i) ? 16.5f : 20.5f) * u,
                 4.6f * u,
                 open ? 0xffffffff : 0xff94a3b8
             );
@@ -1325,47 +1329,32 @@ public class GameView extends View {
                 c,
                 sub,
                 b.centerX(),
-                b.top + 24 * u,
+                b.top + (Gold.seasonal(i) && !owns(i) ? 21.5f : 28 * 1f) * u,
                 2.7f * u,
                 i == theme ? 0xff4ade80 : 0xff94a3b8
             );
         }
     }
 
+    void placeKeep(RectF b, RectF card) {
+        b.set(card.left + 3 * u, card.top + 24 * u, card.right - 3 * u, card.top + 32.5f * u);
+    }
+
     void drawKeep(Canvas c) {
         float w = getWidth();
         text(c, "\uD83E\uDE99 " + gold + " gold", w / 2, padTop + 34 * u, 4.6f * u, 0xfffacc15);
-        keepCard(c, keepBtn, Gold.CHRISTMAS, "Christmas");
-        keepCard(c, keepNyBtn, Gold.NEW_YEAR, "New Year's");
+        keepButton(c, keepBtn, Gold.CHRISTMAS);
+        keepButton(c, keepNyBtn, Gold.NEW_YEAR);
     }
 
-    void keepCard(Canvas c, RectF b, int which, String name) {
-        boolean can = !owns(which) && gold >= Gold.CHRISTMAS_PRICE;
-        p.setColor(can ? 0xff422006 : 0xff151c2e);
-        c.drawRoundRect(b, 5 * u, 5 * u, p);
-        float x = b.centerX(),
-            y = b.top;
-        if (owns(which)) {
-            text(c, name + " is", x, y + 10 * u, 3.4f * u, 0xff4ade80);
-            text(c, "yours forever", x, y + 15.5f * u, 3.4f * u, 0xff4ade80);
-            return;
-        }
-        text(
-            c,
-            buyArmed == which ? "Tap again" : "Keep " + name,
-            x,
-            y + 9 * u,
-            3.8f * u,
-            can ? 0xffffffff : 0xff94a3b8
-        );
-        text(
-            c,
-            "all year: " + Gold.CHRISTMAS_PRICE + " gold",
-            x,
-            y + 16 * u,
-            2.9f * u,
-            can ? 0xfffacc15 : 0xff64748b
-        );
+    void keepButton(Canvas c, RectF b, int which) {
+        if (owns(which)) return;
+        boolean can = gold >= Gold.CHRISTMAS_PRICE;
+        p.setColor(can ? 0xff854d0e : 0xff1e293b);
+        c.drawRoundRect(b, 3.5f * u, 3.5f * u, p);
+        String label =
+            buyArmed == which ? "Tap again to buy" : "Keep for " + Gold.CHRISTMAS_PRICE + " gold";
+        text(c, label, b.centerX(), b.centerY() + u, 2.9f * u, can ? 0xfffde047 : 0xff64748b);
     }
 
     void drawFireworks(Canvas c, float dt) {
