@@ -1437,6 +1437,8 @@ public class GameView extends View {
             0xfffacc15
         );
         text(c, "QUICK PLAY", w / 2, o + 88 * u, 3.6f * u, 0xff64748b);
+        slide *= (float) Math.exp(-14 * dt);
+        if (Math.abs(slide) < .002f) slide = 0;
         float off = slide * 40 * u;
         p.setColor(0xff151c2e);
         r.set(w / 2 - 35 * u + off, o + 91 * u, w / 2 + 35 * u + off, o + 126 * u);
