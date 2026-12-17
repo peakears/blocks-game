@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/peakears/crescendo-tower/compare/v0.4.0...v0.5.0) (2026-12-17)
+
+
+### Features
+
+* hit feedback, run recap, best run, play nice with other audio ([#46](https://github.com/peakears/crescendo-tower/issues/46)) ([67cc221](https://github.com/peakears/crescendo-tower/commit/67cc221fe79f1d01f06130dcfe4bca0997b0db98))
+* save and resume Tower and Lab runs ([#28](https://github.com/peakears/crescendo-tower/issues/28)) ([3212af6](https://github.com/peakears/crescendo-tower/commit/3212af68506b1252a42e0cfb936d681b37a9f8a9))
+* save format that survives updates ([#53](https://github.com/peakears/crescendo-tower/issues/53)) ([f2a9f5c](https://github.com/peakears/crescendo-tower/commit/f2a9f5c4d3eef0ba17ca61f2220970db5aa8eb28))
+* swaps and powerups from boss junk ([#48](https://github.com/peakears/crescendo-tower/issues/48)) ([656f301](https://github.com/peakears/crescendo-tower/commit/656f301e61ccce6d4c3b5b57288e9d4fe257c108))
+* turn-based Landlord fight ([#30](https://github.com/peakears/crescendo-tower/issues/30)) ([d8a1545](https://github.com/peakears/crescendo-tower/commit/d8a1545756f9730273e7aa04dac0634eae2b48fd))
+* undo, next floor preview, piece viewer, volume levels, version label ([#29](https://github.com/peakears/crescendo-tower/issues/29)) ([974f267](https://github.com/peakears/crescendo-tower/commit/974f267d4f57bf870e1ade2e561034e1c6f90f46))
+
+
+### Bug Fixes
+
+* bugs found in the 0.5.0 review ([#52](https://github.com/peakears/crescendo-tower/issues/52)) ([8cd915c](https://github.com/peakears/crescendo-tower/commit/8cd915c7a300da7270d048a4adb39867bbc91ac0))
+* remove other-audio detection so the game never takes over your music ([#50](https://github.com/peakears/crescendo-tower/issues/50)) ([997474e](https://github.com/peakears/crescendo-tower/commit/997474e76b0c38191f5c657d17ccb3887e42008b))
+
 ## [0.4.0](https://github.com/peakears/blocks-game/compare/v0.3.0...v0.4.0) (2026-12-17)
 
 
