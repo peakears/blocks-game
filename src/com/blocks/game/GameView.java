@@ -72,6 +72,10 @@ public class GameView extends View {
         TROPHIES = 1,
         THEMES = 2;
     int page, theme;
+    int gold, gameGold, month;
+    boolean ownsChristmas, buyArmed;
+    float snowT;
+    final RectF keepBtn = new RectF();
     final int[] stats = new int[Achievements.KEY.length];
     int[] counted = new int[Achievements.KEY.length];
     final ArrayList<String> unlocks = new ArrayList<String>();
@@ -109,9 +113,11 @@ public class GameView extends View {
         music = prefs.getBoolean("music", true);
         mode = prefs.getInt("mode", 0);
         for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
+        gold = prefs.getInt("gold", 0);
+        ownsChristmas = prefs.getBoolean("own_christmas", false);
+        month = Calendar.getInstance().get(Calendar.MONTH);
         theme = prefs.getInt("theme", 0);
-        if (theme < 0 || theme >= themeCards.length || !Achievements.unlocked(theme, stats)) theme =
-            0;
+        if (theme < 0 || theme >= themeCards.length || !available(theme)) theme = 0;
         for (int i = 0; i < themeCards.length; i++) themeCards[i] = new RectF();
     }
 
@@ -129,6 +135,7 @@ public class GameView extends View {
         g.party = mode == PARTY;
         g.reset();
         counted = new int[Achievements.KEY.length];
+        gameGold = 0;
         unlocks.clear();
         rewind = 0;
         debris.clear();
@@ -146,14 +153,29 @@ public class GameView extends View {
         setKeepScreenOn(true);
     }
 
+    boolean available(int i) {
+        return Gold.available(i, stats, month, ownsChristmas);
+    }
+
+    void earn(int amount) {
+        if (amount <= 0) return;
+        gold += amount;
+        gameGold += amount;
+        prefs.edit().putInt("gold", gold).apply();
+    }
+
     /** Folds this game's progress into the all-time stats. Safe to call more than once. */
     void recordStats(boolean gameFinished) {
         boolean[] had = new boolean[Achievements.ALL.length];
         for (int i = 0; i < had.length; i++) had[i] = Achievements.ALL[i].done(stats);
         int[] now = Achievements.of(g);
+        int earned =
+            Gold.PER_LINE * Math.max(0, now[Achievements.LINES] - counted[Achievements.LINES]);
+        int doneBefore = Gold.achievementsDone(stats);
         Achievements.merge(stats, counted, now);
         counted = now;
         if (gameFinished) stats[Achievements.GAMES]++;
+        earn(earned + Gold.PER_ACHIEVEMENT * (Gold.achievementsDone(stats) - doneBefore));
         SharedPreferences.Editor e = prefs.edit();
         for (int i = 0; i < stats.length; i++) e.putInt(Achievements.KEY[i], stats[i]);
         e.apply();
@@ -167,7 +189,9 @@ public class GameView extends View {
     }
 
     void bumpStat(int stat) {
+        int doneBefore = Gold.achievementsDone(stats);
         stats[stat]++;
+        earn(Gold.PER_ACHIEVEMENT * (Gold.achievementsDone(stats) - doneBefore));
         prefs.edit().putInt(Achievements.KEY[stat], stats[stat]).apply();
     }
 
@@ -178,6 +202,8 @@ public class GameView extends View {
     void goHome() {
         if (!home) recordStats(false);
         page = HOME;
+        month = Calendar.getInstance().get(Calendar.MONTH);
+        if (!available(theme)) theme = 0;
         if (tower == null) saveBest();
         tower = null;
         home = true;
@@ -264,9 +290,11 @@ public class GameView extends View {
         float cw = (w - 18 * u) / 2;
         for (int i = 0; i < themeCards.length; i++) {
             float l = 6 * u + (i % 2) * (cw + 6 * u),
-                tt = padTop + (32 + (i / 2) * 51) * u;
-            themeCards[i].set(l, tt, l + cw, tt + 47 * u);
+                tt = padTop + (38 + (i / 2) * 36) * u;
+            themeCards[i].set(l, tt, l + cw, tt + 33 * u);
         }
+        RectF x = themeCards[Gold.CHRISTMAS];
+        keepBtn.set(x.right + 6 * u, x.top, w - 6 * u, x.bottom);
         musicBtn.set(6 * u, ty - 19 * u, w - 6 * u, ty - 4 * u);
         soundBtn.set(6 * u, ty, w / 2 - 2 * u, ty + 15 * u);
         vibeBtn.set(w / 2 + 2 * u, ty, w - 6 * u, ty + 15 * u);
@@ -370,8 +398,9 @@ public class GameView extends View {
         if (page != HOME) {
             if (Math.abs(x - downX) > 10 * u || Math.abs(y - downY) > 10 * u) return;
             if (backBtn.contains(x, y)) page = HOME;
+            else if (page == THEMES && keepBtn.contains(x, y)) keepTap();
             else if (page == THEMES) for (int i = 0; i < themeCards.length; i++) if (
-                themeCards[i].contains(x, y) && Achievements.unlocked(i, stats)
+                themeCards[i].contains(x, y) && available(i)
             ) {
                 theme = i;
                 prefs.edit().putInt("theme", i).apply();
@@ -411,6 +440,41 @@ public class GameView extends View {
             if (x < 16 * u) select(mode - 1);
             else if (x > getWidth() - 16 * u) select(mode + 1);
         }
+    }
+
+    void keepTap() {
+        if (ownsChristmas || gold < Gold.CHRISTMAS_PRICE) return;
+        if (!buyArmed) {
+            buyArmed = true;
+            return;
+        }
+        buyArmed = false;
+        gold -= Gold.CHRISTMAS_PRICE;
+        ownsChristmas = true;
+        prefs.edit().putInt("gold", gold).putBoolean("own_christmas", true).apply();
+        fx.sound(Feedback.JINGLE);
+    }
+
+    void drawSnow(Canvas c, float dt) {
+        snowT += dt;
+        float w = getWidth(),
+            h = getHeight();
+        for (int i = 0; i < 70; i++) {
+            float speed = (7 + ((i * 7) % 11)) * u,
+                y = (i * 97.3f * u + snowT * speed) % h,
+                x = (i * 61.7f * u + (float) Math.sin(snowT * .8f + i) * 3 * u) % w;
+            p.setColor(i % 3 == 0 ? 0xa0ffffff : 0x55ffffff);
+            c.drawCircle(x, y, (.5f + (i % 4) * .25f) * u, p);
+        }
+        // drifts build up along the bottom over the first couple of minutes
+        float depth = Math.min(1, snowT / 120f) * 7 * u + 1.5f * u;
+        p.setColor(0xd0eef6ff);
+        for (int i = 0; i <= 12; i++) c.drawCircle(
+            (i * w) / 12,
+            h + 6 * u - depth * (.75f + .25f * (float) Math.sin(i * 2.3f)),
+            9 * u,
+            p
+        );
     }
 
     void drag(float x, float y) {
@@ -483,7 +547,7 @@ public class GameView extends View {
             popup = popText.length() > 0 ? 1 : 0;
             if (n == 4) {
                 shake = 1;
-                fx.sound(Feedback.TETRIS);
+                fx.sound(theme == Gold.CHRISTMAS ? Feedback.JINGLE : Feedback.TETRIS);
                 fx.vibrate(120);
             } else {
                 fx.sound(Feedback.CLEAR);
@@ -598,6 +662,14 @@ public class GameView extends View {
             text(c, stats, w / 2, cy + 20 * u, 4.2f * u, 0xff94a3b8);
             text(c, award[0], w / 2, cy + 31 * u, 6.2f * u, 0xffc084fc);
             text(c, award[1], w / 2, cy + 38 * u, 4.2f * u, 0xff94a3b8);
+            if (gameGold > 0) text(
+                c,
+                "+" + gameGold + " gold",
+                w / 2,
+                cy + 45.5f * u,
+                4.6f * u,
+                0xfffacc15
+            );
         }
         if (endMs >= BUTTONS_AT) {
             button(c, mainBtn, "Play again", 0xff4338ca, 0xffffffff);
@@ -808,6 +880,22 @@ public class GameView extends View {
         );
         p.setColor(ghost ? (color & 0xffffff) | 0x38000000 : color);
         c.drawRoundRect(r, cell * .18f, cell * .18f, p);
+        if (!ghost && theme == Gold.CHRISTMAS && g.gag < 0) {
+            // wrapped like a present
+            float cx = r.centerX(),
+                cy = r.centerY(),
+                t = cell * .08f,
+                l = r.left,
+                top = r.top,
+                rt = r.right,
+                b = r.bottom;
+            p.setColor(color == 0xffd4a017 ? 0xffb91c1c : 0xfffde68a);
+            r.set(cx - t, top, cx + t, b);
+            c.drawRect(r, p);
+            r.set(l, cy - t, rt, cy + t);
+            c.drawRect(r, p);
+            return;
+        }
         if (!ghost) {
             p.setColor(0x40ffffff);
             r.set(r.left + s, r.top + s, r.right - s, r.top + cell * .25f);
@@ -985,18 +1073,24 @@ public class GameView extends View {
             p.setColor(0xff000000 | th.board);
             c.drawRoundRect(b, 5 * u, 5 * u, p);
             float s = (b.right - b.left) / 9;
+            open = available(i);
             for (int k = 0; k < 7; k++) {
                 p.setColor(open ? th.blocks[k] : shade(th.blocks[k], .28f));
                 r.set(
                     b.left + (k + 1.08f) * s,
-                    b.top + 7 * u,
+                    b.top + 4.5f * u,
                     b.left + (k + 1.92f) * s,
-                    b.top + 7 * u + .84f * s
+                    b.top + 4.5f * u + .84f * s
                 );
                 c.drawRoundRect(r, s * .18f, s * .18f, p);
             }
-            text(c, th.name, b.centerX(), b.top + 29 * u, 5.4f * u, open ? 0xffffffff : 0xff94a3b8);
+            text(c, th.name, b.centerX(), b.top + 20.5f * u, 5 * u, open ? 0xffffffff : 0xff94a3b8);
             String sub = i == theme ? "Selected" : open ? "Tap to use" : "";
+            if (i == Gold.CHRISTMAS && i != theme) sub = ownsChristmas
+                ? "Tap to use"
+                : open
+                  ? "Free in December"
+                  : "Back in December";
             for (Achievements.Achievement a : Achievements.ALL)
                 if (!open && a.theme == i) sub =
                     a.desc + "  (" + stats[a.stat] + "/" + a.target + ")";
@@ -1004,14 +1098,47 @@ public class GameView extends View {
                 c,
                 sub,
                 b.centerX(),
-                b.top + 39 * u,
-                3.05f * u,
+                b.top + 28.5f * u,
+                2.9f * u,
                 i == theme ? 0xff4ade80 : 0xff94a3b8
             );
         }
     }
 
+    void drawKeep(Canvas c) {
+        float w = getWidth();
+        text(c, "\uD83E\uDE99 " + gold + " gold", w / 2, padTop + 34 * u, 4.6f * u, 0xfffacc15);
+        boolean can = !ownsChristmas && gold >= Gold.CHRISTMAS_PRICE;
+        p.setColor(can ? 0xff422006 : 0xff151c2e);
+        c.drawRoundRect(keepBtn, 5 * u, 5 * u, p);
+        float x = keepBtn.centerX(),
+            y = keepBtn.top;
+        if (ownsChristmas) {
+            text(c, "Christmas is", x, y + 15 * u, 3.8f * u, 0xff4ade80);
+            text(c, "yours forever", x, y + 21 * u, 3.8f * u, 0xff4ade80);
+            return;
+        }
+        text(
+            c,
+            buyArmed ? "Tap again" : "Keep it",
+            x,
+            y + 12 * u,
+            5 * u,
+            can ? 0xffffffff : 0xff94a3b8
+        );
+        text(c, "all year", x, y + 18.5f * u, 3.6f * u, 0xff94a3b8);
+        text(
+            c,
+            Gold.CHRISTMAS_PRICE + " gold",
+            x,
+            y + 26 * u,
+            3.8f * u,
+            can ? 0xfffacc15 : 0xff64748b
+        );
+    }
+
     void drawHome(Canvas c, float dt) {
+        text(c, "\uD83E\uDE99 " + gold, getWidth() / 2, padTop + 10 * u, 4.6f * u, 0xfffacc15);
         float w = getWidth(),
             h = getHeight() - padTop - padBottom;
         slide *= (float) Math.exp(-12 * dt);
@@ -1115,10 +1242,14 @@ public class GameView extends View {
         bgG += (((bg >> 8) & 255) - bgG) * k;
         bgB += ((bg & 255) - bgB) * k;
         c.drawColor(0xff000000 | ((int) bgR << 16) | ((int) bgG << 8) | (int) bgB);
+        if (theme == Gold.CHRISTMAS) drawSnow(c, paused ? 0 : dt);
         if (home) {
+            if (page != THEMES) buyArmed = false;
             if (page == TROPHIES) drawTrophies(c, dt);
-            else if (page == THEMES) drawThemes(c);
-            else drawHome(c, dt);
+            else if (page == THEMES) {
+                drawThemes(c);
+                drawKeep(c);
+            } else drawHome(c, dt);
             postInvalidateOnAnimation();
             return;
         }
