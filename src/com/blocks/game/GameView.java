@@ -528,7 +528,7 @@ public class GameView extends View {
                 .putInt(i < 5 ? "music_vol" : "sound_vol", level)
                 .apply();
             if (i >= 5) fx.sound(Feedback.CLEAR);
-            else if (level > 0) fx.claimMusic();
+
             return;
         }
         if (y > padTop + 146 * u || y < padTop + 40 * u) volumeOpen = false;
@@ -556,6 +556,14 @@ public class GameView extends View {
                 on ? 0xffffffff : 0xff94a3b8
             );
         }
+        if (musicVol == 0) text(
+            c,
+            "With music off, sound effects follow your ringer.",
+            w / 2,
+            padTop + 97 * u,
+            3.1f * u,
+            0xfffacc15
+        );
         text(c, "Tap below to close", w / 2, padTop + 160 * u, 3.6f * u, 0xff64748b);
     }
 

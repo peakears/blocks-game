@@ -21,38 +21,7 @@ public class MainActivity extends Activity implements Feedback {
     boolean muffled;
     int currentTrack;
     float musicSpeed = 1;
-    boolean resumed, haveFocus;
-    AudioManager audio;
-    final AudioGate gate = new AudioGate();
-    long nextPoll;
-    final AudioManager.OnAudioFocusChangeListener focus =
-        new AudioManager.OnAudioFocusChangeListener() {
-            public void onAudioFocusChange(int change) {
-                if (change == AudioManager.AUDIOFOCUS_GAIN) gate.regained();
-                else if (change == AudioManager.AUDIOFOCUS_LOSS) {
-                    gate.lost(true, android.os.SystemClock.uptimeMillis());
-                    haveFocus = false;
-                } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) gate.lost(false, 0);
-                // for notification pings Android lowers our volume by itself
-            }
-        };
-
-    /** True if our music may sound right now. Takes audio focus the first time it may. */
-    boolean mayPlayMusic() {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now >= nextPoll && !gate.allowed()) {
-            nextPoll = now + 1500;
-            gate.poll(audio.isMusicActive(), now);
-        }
-        if (!gate.allowed()) return false;
-        if (!haveFocus) haveFocus =
-            audio.requestAudioFocus(
-                focus,
-                AudioManager.STREAM_MUSIC,
-                AudioManager.AUDIOFOCUS_GAIN
-            ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        return haveFocus;
-    }
+    boolean resumed;
 
     Vibrator vib;
     SharedPreferences prefs;
@@ -61,8 +30,12 @@ public class MainActivity extends Activity implements Feedback {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("blocks", 0);
-        audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        pool = new SoundPool(4, AudioManager.STREAM_MUSIC, 0);
+
+        // With our music on, effects are game audio on the media volume. With it off the player is
+        // probably listening to something else, and media sounds can pause it, so they go out as
+        // UI sounds instead (which follow the ringer).
+        pool = makePool(android.media.AudioAttributes.USAGE_GAME);
+        quietPool = makePool(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION);
         int[] res = {
             R.raw.rotate,
             R.raw.drop,
@@ -74,7 +47,11 @@ public class MainActivity extends Activity implements Feedback {
             R.raw.fanfare,
             R.raw.jingle,
         };
-        for (int i = 0; i < res.length; i++) ids[i] = pool.load(this, res[i], 1);
+        quietIds = new int[ids.length];
+        for (int i = 0; i < res.length; i++) {
+            ids[i] = pool.load(this, res[i], 1);
+            quietIds[i] = quietPool.load(this, res[i], 1);
+        }
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         tracks = new int[] {
             R.raw.music,
@@ -107,21 +84,34 @@ public class MainActivity extends Activity implements Feedback {
         setContentView(v);
     }
 
+    SoundPool quietPool;
+    int[] quietIds;
+
+    SoundPool makePool(int usage) {
+        return new SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                new android.media.AudioAttributes.Builder()
+                    .setUsage(usage)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build();
+    }
+
     public void sound(int id) {
         sound(id, 1f);
     }
 
     public void sound(int id, float rate) {
         float vol = volume("sound") / 100f;
-        if (vol > 0) pool.play(ids[id], vol, vol, 1, 0, rate);
+        if (vol <= 0) return;
+        if (volume("music") > 0) pool.play(ids[id], vol, vol, 1, 0, rate);
+        else quietPool.play(quietIds[id], vol, vol, 1, 0, rate);
     }
 
     int volume(String kind) {
         return prefs.getInt(kind + "_vol", prefs.getBoolean(kind, true) ? 100 : 0);
-    }
-
-    public void claimMusic() {
-        gate.claimed();
     }
 
     public void muffle(boolean on) {
@@ -165,11 +155,13 @@ public class MainActivity extends Activity implements Feedback {
             currentTrack = track;
             musicSpeed = -1;
         }
+        // with music off we never open a player at all
+        if (players[track] == null && volume("music") == 0) return;
         // songs are loaded the first time they're needed
         if (players[track] == null) players[track] = Loop.create(this, tracks[track]);
         Loop player = players[track];
         if (player == null) return;
-        playing = playing && resumed && volume("music") > 0 && mayPlayMusic();
+        playing = playing && resumed && volume("music") > 0;
         if (!playing) {
             if (player.isPlaying()) player.pause();
             return;
@@ -204,15 +196,15 @@ public class MainActivity extends Activity implements Feedback {
         resumed = false;
         for (Loop m : players) if (m != null && m.isPlaying()) m.pause();
         pool.autoPause();
-        audio.abandonAudioFocus(focus);
-        haveFocus = false;
+        quietPool.autoPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        gate.opened(audio.isMusicActive(), android.os.SystemClock.uptimeMillis());
+
         pool.autoResume();
+        quietPool.autoResume();
         resumed = true;
     }
 
@@ -220,6 +212,7 @@ public class MainActivity extends Activity implements Feedback {
     protected void onDestroy() {
         super.onDestroy();
         pool.release();
+        quietPool.release();
         for (Equalizer e : eq) if (e != null) e.release();
         for (int i = 0; i < players.length; i++) {
             if (players[i] != null) players[i].release();
