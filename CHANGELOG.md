@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/peakears/blocks-game/compare/v0.3.0...v0.4.0) (2026-12-17)
+
+
+### Features
+
+* add an assist mode that previews the score in Tower ([#19](https://github.com/peakears/blocks-game/issues/19)) ([5fff769](https://github.com/peakears/blocks-game/commit/5fff7691cf20ba5a04aa96691e38edc36d062e16))
+* add game feel polish and a few small wins ([#26](https://github.com/peakears/blocks-game/issues/26)) ([e3a9dfe](https://github.com/peakears/blocks-game/commit/e3a9dfee162308237dc8b14ea03ace644e09da3f))
+* add Grieg's mother, a harder Tower, the New Year's theme and a jukebox ([#24](https://github.com/peakears/blocks-game/issues/24)) ([3b8ce77](https://github.com/peakears/blocks-game/commit/3b8ce7715bd6fd0ac5850b02a97b9f081e0936ee))
+* add Lab mode with customizable pieces, hidden behind a dev tap code ([#20](https://github.com/peakears/blocks-game/issues/20)) ([4f9561b](https://github.com/peakears/blocks-game/commit/4f9561bf9925bc3e01ff0cecb7266086c93a85f9))
+* rename the game to Crescendo Tower ([#25](https://github.com/peakears/blocks-game/issues/25)) ([48c1e4c](https://github.com/peakears/blocks-game/commit/48c1e4c67077df822dfb652b2f3f8acbca207074))
+
 ## [0.3.0](https://github.com/peakears/blocks-game/compare/v0.2.0...v0.3.0) (2026-12-17)
 
 
