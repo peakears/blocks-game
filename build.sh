@@ -10,11 +10,11 @@ rm -rf build && mkdir -p build/classes build/gen
 FW=/usr/share/android-framework-res/framework-res.apk
 MANIFEST=AndroidManifest.xml
 if [ -n "${VERSION_NAME:-}" ]; then
-  # versionCode is derived from semver: 2.3.4 -> 20304
-  IFS=. read -r major minor patch <<< "$VERSION_NAME"
+  # versionCode is derived from semver: 2.3.4 -> 20304. Dev builds are x.y.z-devN, e.g. 0.5.0-dev1.
+  IFS=. read -r major minor patch <<< "${VERSION_NAME%%-*}"
   code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
   MANIFEST=build/AndroidManifest.xml
-  sed -E "s/versionCode=\"[^\"]*\"/versionCode=\"$code\"/; s/versionName=\"[^\"]*\"/versionName=\"$VERSION_NAME${BUILD_LABEL:-}\"/" AndroidManifest.xml > "$MANIFEST"
+  sed -E "s/versionCode=\"[^\"]*\"/versionCode=\"$code\"/; s/versionName=\"[^\"]*\"/versionName=\"$VERSION_NAME\"/" AndroidManifest.xml > "$MANIFEST"
 fi
 aapt package -f -m -J build/gen -M "$MANIFEST" -S res -I "$FW"
 javac --release 8 -cp /usr/share/java/com.android.android-23.jar -d build/classes src/com/blocks/game/*.java build/gen/com/blocks/game/R.java
