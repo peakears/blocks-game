@@ -80,6 +80,16 @@ public class Game {
     public int tetrises, maxCombo, saves, griegsSurvived;
     public final int[] used = new int[Powerups.WEIGHT.length];
     public int[][] power = new int[H][W];
+    // Upgrades (Crescendo Tower). upgrades[shape][square] is an upgrade id, 0 for none, and it
+    // stays for the whole run. sock[][] is where the squares of those upgrades sit on the board.
+    public static final int UP_BOMB = 1,
+        UP_FREEZE = 2,
+        UP_GOLD = 3,
+        UP_MULT = 4;
+    public final int[][] upgrades = new int[7][4];
+    public int[][] sock = new int[H][W];
+    /** What the last clear set off: squares blown up by bombs, and upgrades cleared. */
+    public int blown, goldCleared, multCleared, freezeCleared;
     public int piecePower = -1,
         pieceCell,
         nextPower = -1,
@@ -120,6 +130,24 @@ public class Game {
             gems.add(gem);
         }
         m.put("gems", gems);
+        List<Object> ups = new ArrayList<Object>();
+        for (int t = 0; t < 7; t++) for (int i = 0; i < 4; i++) if (upgrades[t][i] != 0) {
+            Map<String, Object> u = new LinkedHashMap<String, Object>();
+            u.put("shape", letter(t));
+            u.put("square", i);
+            u.put("upgrade", Rogue.UP_ID[upgrades[t][i] - 1]);
+            ups.add(u);
+        }
+        m.put("upgrades", ups);
+        List<Object> squares = new ArrayList<Object>();
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (sock[y][x] != 0) {
+            Map<String, Object> q = new LinkedHashMap<String, Object>();
+            q.put("x", x);
+            q.put("y", y);
+            q.put("upgrade", Rogue.UP_ID[sock[y][x] - 1]);
+            squares.add(q);
+        }
+        m.put("squares", squares);
         Map<String, Object> p = new LinkedHashMap<String, Object>();
         p.put("type", letter(type));
         p.put("x", px);
@@ -148,6 +176,20 @@ public class Game {
             int id = Arrays.asList(Rogue.POWER_ID).indexOf(gem.get("powerup"));
             // a powerup that no longer exists just becomes an ordinary block
             if (id >= 0) power[Save.Read.num(gem, "y", 0)][Save.Read.num(gem, "x", 0)] = id + 1;
+        }
+        for (int[] row : upgrades) Arrays.fill(row, 0);
+        for (Object o : Save.Read.list(m, "upgrades")) {
+            Map<String, Object> u = Save.Read.map(o);
+            int id = Arrays.asList(Rogue.UP_ID).indexOf(u.get("upgrade"));
+            int sq = Save.Read.num(u, "square", -1);
+            // an upgrade that no longer exists is simply gone
+            if (id >= 0 && sq >= 0 && sq < 4) upgrades[type(u.get("shape"))][sq] = id + 1;
+        }
+        sock = new int[H][W];
+        for (Object o : Save.Read.list(m, "squares")) {
+            Map<String, Object> q = Save.Read.map(o);
+            int id = Arrays.asList(Rogue.UP_ID).indexOf(q.get("upgrade"));
+            if (id >= 0) sock[Save.Read.num(q, "y", 0)][Save.Read.num(q, "x", 0)] = id + 1;
         }
         Map<String, Object> p = Save.Read.map(m.get("piece"));
         type = type(p.get("type"));
@@ -202,6 +244,8 @@ public class Game {
         tetrises = maxCombo = saves = griegsSurvived = 0;
         Arrays.fill(used, 0);
         power = new int[H][W];
+        sock = new int[H][W];
+        blown = goldCleared = multCleared = freezeCleared = 0;
         shield = false;
         clock = freezeMs = butterMs = gagMs = nextSnapshot = 0;
         gag = -1;
@@ -398,6 +442,7 @@ public class Game {
 
     /** Removes full rows, remembering any powerups that were in them. */
     int clearFull() {
+        blast();
         int n = 0;
         for (int y = H - 1; y >= 0; y--) {
             boolean full = true;
@@ -420,13 +465,56 @@ public class Game {
             } else if (n > 0) {
                 board[y + n] = board[y].clone();
                 power[y + n] = power[y].clone();
+                sock[y + n] = sock[y].clone();
             }
         }
         for (int y = 0; y < n; y++) {
             board[y] = new int[W];
             power[y] = new int[W];
+            sock[y] = new int[W];
         }
         return n;
+    }
+
+    /**
+     * Sets off the upgrades in rows that are about to clear: bombs take the squares around them
+     * (and chain), and the rest are counted for the mode to pay out.
+     */
+    private void blast() {
+        blown = goldCleared = multCleared = freezeCleared = 0;
+        boolean[][] gone = new boolean[H][W];
+        boolean[] full = new boolean[H];
+        ArrayList<int[]> bombs = new ArrayList<int[]>();
+        boolean any = false;
+        for (int y = 0; y < H; y++) {
+            full[y] = true;
+            for (int v : board[y]) if (v == 0) full[y] = false;
+            if (!full[y]) continue;
+            any = true;
+            Arrays.fill(gone[y], true);
+            for (int x = 0; x < W; x++) if (sock[y][x] == UP_BOMB) bombs.add(new int[] { x, y });
+        }
+        if (!any) return;
+        while (!bombs.isEmpty()) {
+            int[] q = bombs.remove(0);
+            for (int y = q[1] - 1; y <= q[1] + 1; y++) for (int x = q[0] - 1; x <= q[0] + 1; x++) {
+                if (x < 0 || x >= W || y < 0 || y >= H || gone[y][x] || board[y][x] == 0) continue;
+                gone[y][x] = true;
+                blown++;
+                if (sock[y][x] == UP_BOMB) bombs.add(new int[] { x, y });
+            }
+        }
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            if (!gone[y][x]) continue;
+            if (sock[y][x] == UP_GOLD) goldCleared++;
+            else if (sock[y][x] == UP_MULT) multCleared++;
+            else if (sock[y][x] == UP_FREEZE) freezeCleared++;
+            sock[y][x] = 0;
+            if (full[y]) continue;
+            // a square a bomb took from a row that stays: any powerup in it is freed
+            if (power[y][x] != 0) triggered.add(new int[] { power[y][x] - 1, x, y });
+            board[y][x] = power[y][x] = 0;
+        }
     }
 
     public static int[][] cells(int t, int r) {
@@ -592,6 +680,10 @@ public class Game {
 
     void place() {
         for (int[] c : cells(type, rot)) board[py + c[1]][px + c[0]] = type + 1;
+        for (int i = 0; i < 4; i++) if (upgrades[type][i] != 0) {
+            int[] c = cells(type, rot)[i];
+            sock[py + c[1]][px + c[0]] = upgrades[type][i];
+        }
         if (piecePower >= 0) {
             int[] c = cells(type, rot)[pieceCell];
             power[py + c[1]][px + c[0]] = piecePower + 1;

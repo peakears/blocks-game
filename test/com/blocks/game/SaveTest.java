@@ -299,7 +299,7 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "angry bag bestLines bestMove charms coins counted cushion evictions floor frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score skipped strikes stun swaps took totalLines undoUsed"
+            "angry bag bestLines bestMove charms coins counted cushion evictions floor frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase pickChosen pickOffers piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score skipped strikes stun swaps took totalLines undoUsed"
         );
         fields(
             Lab.class,
@@ -311,6 +311,8 @@ public class SaveTest {
     public void theTowerMapAndHeartsComeBack() {
         Rogue r = new Rogue(new Rng(4));
         r.winFloor();
+        claim(r);
+        claim(r);
         r.next();
         r.hearts = 2;
         r.rooms[1][0] = Rogue.REST;
@@ -349,5 +351,12 @@ public class SaveTest {
         Rogue back = (Rogue) Save.decode(old, Rogue.class).run;
         assertEquals(Rogue.MAX_HEARTS, back.hearts);
         assertEquals(Rogue.FIGHT, back.rooms[0][0]);
+    }
+
+    /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */
+    static void claim(Rogue r) {
+        if (r.phase != Rogue.PICK) return;
+        r.pick(0);
+        r.upgrade(0);
     }
 }
