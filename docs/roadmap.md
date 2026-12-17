@@ -11,24 +11,31 @@
 
 ## In progress
 
-- Lab: customizable pieces, to find out if they're the core mechanic for Crescendo Tower
+- Lab: customizable pieces, to find out if they're the core mechanic for Crescendo Tower ([#40](https://github.com/peakears/crescendo-tower/issues/40))
 - Assist mode: score preview before placing a piece
 
 ## Next
 
 - Tune the difficulty curve
 - Save and resume a run
-- All 12 floors, including The Janitor, The Magician, The Referee and Grieg
-- A theme song for each boss
-- Before a boss, design one piece to charge up and save for when you need it
+- All 12 floors
+- The Janitor ([#31](https://github.com/peakears/crescendo-tower/issues/31))
+- The Magician ([#32](https://github.com/peakears/crescendo-tower/issues/32))
+- The Referee ([#33](https://github.com/peakears/crescendo-tower/issues/33))
+- Edvard Grieg ([#34](https://github.com/peakears/crescendo-tower/issues/34))
+- Creatures and characters for fights between bosses ([#42](https://github.com/peakears/crescendo-tower/issues/42))
+- Overworld map ([#43](https://github.com/peakears/crescendo-tower/issues/43))
+- A theme song for each boss ([#38](https://github.com/peakears/crescendo-tower/issues/38))
+- Before a boss, design one piece to charge up and save for when you need it ([#39](https://github.com/peakears/crescendo-tower/issues/39))
 - Mods and Tools
-- Sketchy Steve
+- Sketchy Steve: shop lines ([#37](https://github.com/peakears/crescendo-tower/issues/37)) and a secret boss fight ([#35](https://github.com/peakears/crescendo-tower/issues/35))
+- Grieg's mother and the two songs ([#36](https://github.com/peakears/crescendo-tower/issues/36))
 - Notes and a jukebox, with more versions of the music to unlock
 - Lost diary pages that tell the story
 
 ## Before 1.0
 
-- Art for the tower and its characters
+- Art for the tower and its characters, and a UI redesign ([#41](https://github.com/peakears/crescendo-tower/issues/41))
 - Screenshots in the README
 - Emulator smoke test in CI ([#5](https://github.com/peakears/crescendo-tower/issues/5))
 
