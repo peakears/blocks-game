@@ -17,6 +17,14 @@ public class GameView extends View {
         MODES = 4;
     static final String[] NAME = { "CLASSIC", "SPRINT", "BLITZ", "PARTY", "TOWER" };
     TowerScreen tower;
+    LabScreen lab;
+    final RectF labBtn = new RectF(),
+        titleArea = new RectF();
+    // dev features are unlocked by tapping the title, like Android's developer options
+    static final int DEV_TAPS = 7;
+    boolean dev;
+    int titleTaps;
+    long lastTitleTap, devToast;
     final RectF towerBtn = new RectF();
     static final String[] DESC = {
         "Survive as long as you can",
@@ -116,11 +124,33 @@ public class GameView extends View {
         if (mode < 0 || mode >= MODES) mode = CLASSIC;
         for (int i = 0; i < stats.length; i++) stats[i] = prefs.getInt(Achievements.KEY[i], 0);
         gold = prefs.getInt("gold", 0);
+        dev = prefs.getBoolean("dev", false);
         ownsChristmas = prefs.getBoolean("own_christmas", false);
         month = Calendar.getInstance().get(Calendar.MONTH);
         theme = prefs.getInt("theme", 0);
         if (theme < 0 || theme >= themeCards.length || !available(theme)) theme = 0;
         for (int i = 0; i < themeCards.length; i++) themeCards[i] = new RectF();
+    }
+
+    void titleTap() {
+        long now = SystemClock.uptimeMillis();
+        // taps have to come in one quick run
+        if (now - lastTitleTap > 1500) titleTaps = 0;
+        lastTitleTap = now;
+        if (++titleTaps < DEV_TAPS) return;
+        titleTaps = 0;
+        dev = !dev;
+        devToast = now + 2500;
+        prefs.edit().putBoolean("dev", dev).apply();
+        fx.sound(Feedback.FANFARE);
+        fx.vibrate(120);
+    }
+
+    void startLab() {
+        lab = new LabScreen(this, fx);
+        home = paused = finished = false;
+        ptr = -1;
+        setKeepScreenOn(true);
     }
 
     void startTower() {
@@ -204,8 +234,9 @@ public class GameView extends View {
         page = HOME;
         month = Calendar.getInstance().get(Calendar.MONTH);
         if (!available(theme)) theme = 0;
-        if (tower == null) saveBest();
+        if (tower == null && lab == null) saveBest();
         tower = null;
+        lab = null;
         home = true;
         paused = false;
         ptr = -1;
@@ -217,6 +248,10 @@ public class GameView extends View {
     }
 
     public void pause() {
+        if (lab != null) {
+            lab.pause();
+            return;
+        }
         if (tower != null) {
             tower.pause();
             return;
@@ -235,6 +270,11 @@ public class GameView extends View {
             return true;
         }
         if (home) return false;
+        if (lab != null) {
+            lab.back();
+            invalidate();
+            return true;
+        }
         if (tower != null) {
             tower.back();
             invalidate();
@@ -286,8 +326,12 @@ public class GameView extends View {
         towerBtn.set(6 * u, o + 33 * u, w - 6 * u, o + 80 * u);
         playBtn.set(w / 2 - 25 * u, o + 130 * u, w / 2 + 25 * u, o + 147 * u);
         float bottom = padTop + h;
-        trophyBtn.set(6 * u, bottom - 31 * u, w / 2 - 2 * u, bottom - 18 * u);
-        themeBtn.set(w / 2 + 2 * u, bottom - 31 * u, w - 6 * u, bottom - 18 * u);
+        titleArea.set(12 * u, o + 10 * u, w - 12 * u, o + 31 * u);
+        float col = dev ? (w - 20 * u) / 3 : (w - 16 * u) / 2;
+        trophyBtn.set(6 * u, bottom - 31 * u, 6 * u + col, bottom - 18 * u);
+        themeBtn.set(10 * u + col, bottom - 31 * u, 10 * u + 2 * col, bottom - 18 * u);
+        if (dev) labBtn.set(14 * u + 2 * col, bottom - 31 * u, w - 6 * u, bottom - 18 * u);
+        else labBtn.set(-1, -1, -1, -1);
         float third = (w - 20 * u) / 3;
         musicBtn.set(6 * u, bottom - 15 * u, 6 * u + third, bottom - 3 * u);
         soundBtn.set(10 * u + third, bottom - 15 * u, 10 * u + 2 * third, bottom - 3 * u);
@@ -318,6 +362,10 @@ public class GameView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (lab != null && !home) {
+            lab.touch(e);
+            return true;
+        }
         if (tower != null && !home) {
             tower.touch(e);
             return true;
@@ -414,6 +462,14 @@ public class GameView extends View {
         }
         if (towerBtn.contains(downX, downY) && towerBtn.contains(x, y)) {
             startTower();
+            return;
+        }
+        if (titleArea.contains(downX, downY) && titleArea.contains(x, y)) {
+            titleTap();
+            return;
+        }
+        if (dev && labBtn.contains(downX, downY) && labBtn.contains(x, y)) {
+            startLab();
             return;
         }
         if (trophyBtn.contains(downX, downY) && trophyBtn.contains(x, y)) {
@@ -1145,6 +1201,12 @@ public class GameView extends View {
         );
     }
 
+    void toggleless(Canvas c, RectF b, String label, int color) {
+        p.setColor(0xff151c2e);
+        c.drawRoundRect(b, 4 * u, 4 * u, p);
+        text(c, label, b.centerX(), b.centerY() + 1.6f * u, 4.5f * u, color);
+    }
+
     void toggle(Canvas c, RectF b, String label, boolean on) {
         p.setColor(0xff151c2e);
         c.drawRoundRect(b, 4 * u, 4 * u, p);
@@ -1214,8 +1276,17 @@ public class GameView extends View {
             c.drawCircle(w / 2 + (i - (MODES - 1) / 2f) * 6 * u, o + 123.8f * u, u, p);
         }
         button(c, playBtn, "PLAY", 0xff4338ca, 0xffffffff);
-        button(c, trophyBtn, "Trophies", 0xff151c2e, 0xfffacc15);
-        button(c, themeBtn, "Themes", 0xff151c2e, 0xffc084fc);
+        toggleless(c, trophyBtn, "Trophies", 0xfffacc15);
+        toggleless(c, themeBtn, "Themes", 0xffc084fc);
+        if (dev) toggleless(c, labBtn, "Lab", 0xff4ade80);
+        if (SystemClock.uptimeMillis() < devToast) text(
+            c,
+            dev ? "Dev mode on" : "Dev mode off",
+            w / 2,
+            o + 32 * u,
+            3.6f * u,
+            0xff4ade80
+        );
         toggle(c, musicBtn, "Music", music);
         toggle(c, soundBtn, "Sound", sound);
         toggle(c, vibeBtn, "Vibrate", vibration);
@@ -1228,6 +1299,12 @@ public class GameView extends View {
         long ms = Math.min(50, now - last);
         last = now;
         float dt = ms / 1000f;
+        if (lab != null && !home) {
+            lab.update(ms);
+            lab.draw(c, dt);
+            postInvalidateOnAnimation();
+            return;
+        }
         if (tower != null && !home) {
             tower.update(ms);
             tower.draw(c, dt);

@@ -1,0 +1,550 @@
+package com.blocks.game;
+
+import java.util.*;
+
+/** Lab mode: a deck of customizable pieces, a hand of three, sockets and surgeries. No Android. */
+public class Lab {
+
+    public static final int W = 10,
+        H = 20;
+    public static final int PLAY = 0,
+        REWARD = 1,
+        WON = 2,
+        LOST = 3;
+    // sockets
+    public static final int NONE = 0,
+        GOLD = 1,
+        MULT = 2,
+        BOMB = 3,
+        ANCHOR = 4,
+        GLASS = 5;
+    // upgrades 0..4 are the sockets above minus one
+    public static final int SAW = 5,
+        GLUE = 6,
+        COPY = 7;
+    public static final String[] NAME = {
+        "Gold",
+        "Mult",
+        "Bomb",
+        "Anchor",
+        "Glass",
+        "Saw",
+        "Glue",
+        "Photocopier",
+    };
+    public static final String[] DESC = {
+        "+5 coins when this square is cleared",
+        "+3 mult to any line this square clears in",
+        "When cleared, blows up the squares around it",
+        "When placed, this square drops to the bottom",
+        "x4 mult once, then the square breaks off for good",
+        "Cut a square off a piece",
+        "Add a square to a piece",
+        "Get a second copy of a piece",
+    };
+
+    // Balance knobs.
+    static final int[] TARGET = { 120, 220, 380, 600, 900, 1300 };
+    static final int[] PIECES = { 30, 30, 28, 28, 26, 26 };
+    static final int[] RUBBLE = { 0, 0, 2, 3, 4, 5 };
+    static final int BOSS_HP = 1800;
+    static final long RENT_MS = 20000,
+        ANGRY_RENT_MS = 13000,
+        RENT_PER_LINE_MS = 3000;
+    static final int[] BASE = { 0, 10, 30, 60, 120, 200, 300 };
+    static final int MAX_CELLS = 6,
+        MIN_CELLS = 2,
+        MAX_DECK = 16,
+        REROLL = 5,
+        BLAST_POINTS = 5;
+    static final int GARBAGE = 8;
+
+    public static class Cell {
+
+        public int x, y, socket;
+        final int uid;
+
+        Cell(int x, int y, int socket, int uid) {
+            this.x = x;
+            this.y = y;
+            this.socket = socket;
+            this.uid = uid;
+        }
+    }
+
+    public static class Piece {
+
+        public int color;
+        public final ArrayList<Cell> cells = new ArrayList<Cell>();
+
+        public int width() {
+            int m = 0;
+            for (Cell c : cells) m = Math.max(m, c.x + 1);
+            return m;
+        }
+
+        public int height() {
+            int m = 0;
+            for (Cell c : cells) m = Math.max(m, c.y + 1);
+            return m;
+        }
+
+        void normalize() {
+            int mx = 99,
+                my = 99;
+            for (Cell c : cells) {
+                mx = Math.min(mx, c.x);
+                my = Math.min(my, c.y);
+            }
+            for (Cell c : cells) {
+                c.x -= mx;
+                c.y -= my;
+            }
+        }
+
+        /** The squares of this piece after r quarter turns. */
+        public ArrayList<Cell> turned(int r) {
+            Piece t = new Piece();
+            for (Cell c : cells) t.cells.add(new Cell(c.x, c.y, c.socket, c.uid));
+            for (int k = 0; k < r; k++) {
+                int h = t.height();
+                for (Cell c : t.cells) {
+                    int nx = h - 1 - c.y;
+                    c.y = c.x;
+                    c.x = nx;
+                }
+            }
+            return t.cells;
+        }
+    }
+
+    /** What a placement did, or would do. */
+    public static class Result {
+
+        public int lines, points, mult, blown, coins;
+        final ArrayList<Integer> shattered = new ArrayList<Integer>();
+
+        public int total() {
+            return points * mult;
+        }
+    }
+
+    public final ArrayList<Piece> deck = new ArrayList<Piece>();
+    final ArrayList<Piece> draw = new ArrayList<Piece>();
+    public final ArrayList<Piece> hand = new ArrayList<Piece>();
+    public int[][] board = new int[H][W],
+        sock = new int[H][W],
+        uid = new int[H][W];
+    public int phase, floor, score, piecesLeft, hp, coins, combo, sel, rot, px, py;
+    public final int[] offers = new int[3];
+    public long rentMs;
+    public boolean angry;
+    public String lostWhy = "";
+    public Result last;
+    private long fall, lock;
+    private int resets,
+        nextUid = 1;
+    private final Random rng;
+
+    public Lab(Random rng) {
+        this.rng = rng;
+        for (int t = 0; t < 7; t++) {
+            Piece p = new Piece();
+            p.color = t + 1;
+            for (int[] c : Game.cells(t, 0)) p.cells.add(new Cell(c[0], c[1], NONE, nextUid++));
+            p.normalize();
+            deck.add(p);
+        }
+        startFloor();
+    }
+
+    public boolean boss() {
+        return floor == TARGET.length;
+    }
+
+    public int floors() {
+        return TARGET.length + 1;
+    }
+
+    public int target() {
+        return boss() ? BOSS_HP : TARGET[floor];
+    }
+
+    void startFloor() {
+        phase = PLAY;
+        score = combo = 0;
+        last = null;
+        board = new int[H][W];
+        sock = new int[H][W];
+        uid = new int[H][W];
+        piecesLeft = boss() ? 0 : PIECES[floor];
+        hp = BOSS_HP;
+        angry = false;
+        rentMs = RENT_MS;
+        if (!boss()) for (int i = 0; i < RUBBLE[floor]; i++) garbageRow(H - 1 - i, 2);
+        draw.clear();
+        draw.addAll(deck);
+        Collections.shuffle(draw, rng);
+        hand.clear();
+        refill();
+        sel = 0;
+        spawn();
+    }
+
+    private void garbageRow(int y, int holes) {
+        Arrays.fill(board[y], GARBAGE);
+        Arrays.fill(sock[y], 0);
+        Arrays.fill(uid[y], 0);
+        for (int i = 0; i < holes; i++) board[y][rng.nextInt(W)] = 0;
+    }
+
+    private void refill() {
+        while (hand.size() < 3) {
+            if (draw.isEmpty()) {
+                for (Piece p : deck) if (!hand.contains(p)) draw.add(p);
+                Collections.shuffle(draw, rng);
+                if (draw.isEmpty()) return;
+            }
+            hand.add(draw.remove(draw.size() - 1));
+        }
+    }
+
+    public Piece piece() {
+        return hand.get(sel);
+    }
+
+    boolean fits(Piece p, int r, int x, int y) {
+        for (Cell c : p.turned(r)) {
+            int cx = x + c.x,
+                cy = y + c.y;
+            if (cx < 0 || cx >= W || cy < 0 || cy >= H || board[cy][cx] != 0) return false;
+        }
+        return true;
+    }
+
+    private boolean spawnPiece(int i) {
+        Piece p = hand.get(i);
+        for (int r = 0; r < 4; r++) {
+            int mid = (W - p.width()) / 2;
+            for (int d = 0; d < W; d++) {
+                int x = mid + (d % 2 == 0 ? d / 2 : -(d + 1) / 2);
+                if (fits(p, r, x, 0)) {
+                    sel = i;
+                    rot = r;
+                    px = x;
+                    py = 0;
+                    fall = lock = 0;
+                    resets = 0;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    void spawn() {
+        for (int k = 0; k < hand.size(); k++) if (spawnPiece((sel + k) % hand.size())) return;
+        lose("You topped out");
+    }
+
+    /** Switches to another piece in the hand. Against the boss it keeps its height. */
+    public boolean select(int i) {
+        if (phase != PLAY || i < 0 || i >= hand.size() || i == sel) return false;
+        if (!boss()) return spawnPiece(i);
+        Piece p = hand.get(i);
+        for (int dx : new int[] { 0, -1, 1, -2, 2, -3, 3 })
+            if (fits(p, 0, px + dx, py)) {
+                sel = i;
+                rot = 0;
+                px += dx;
+                return true;
+            }
+        return false;
+    }
+
+    public boolean move(int dx) {
+        if (phase != PLAY || !fits(piece(), rot, px + dx, py)) return false;
+        px += dx;
+        nudged();
+        return true;
+    }
+
+    private void nudged() {
+        if (resets < 15) {
+            lock = 0;
+            resets++;
+        }
+    }
+
+    public boolean rotate() {
+        if (phase != PLAY) return false;
+        int r = (rot + 1) % 4;
+        for (int dy : new int[] { 0, -1, 1 })
+            for (int dx : new int[] { 0, -1, 1, -2, 2, -3, 3 })
+                if (fits(piece(), r, px + dx, py + dy)) {
+                    rot = r;
+                    px += dx;
+                    py += dy;
+                    nudged();
+                    return true;
+                }
+        return false;
+    }
+
+    public void softDrop() {
+        if (phase == PLAY && fits(piece(), rot, px, py + 1)) py++;
+    }
+
+    public int ghostY() {
+        int y = py;
+        while (fits(piece(), rot, px, y + 1)) y++;
+        return y;
+    }
+
+    /** Puts the piece into the given grids and resolves any clears. */
+    Result resolve(int[][] b, int[][] s, int[][] id) {
+        Piece p = piece();
+        int y0 = ghostY();
+        ArrayList<Cell> cs = p.turned(rot);
+        ArrayList<Cell> anchors = new ArrayList<Cell>();
+        for (Cell c : cs) {
+            if (c.socket == ANCHOR) {
+                anchors.add(c);
+                continue;
+            }
+            b[y0 + c.y][px + c.x] = p.color;
+            s[y0 + c.y][px + c.x] = c.socket;
+            id[y0 + c.y][px + c.x] = c.uid;
+        }
+        for (Cell c : anchors) {
+            int x = px + c.x,
+                y = H - 1;
+            while (y > 0 && b[y][x] != 0) y--;
+            b[y][x] = p.color;
+            s[y][x] = ANCHOR;
+            id[y][x] = c.uid;
+        }
+        Result res = new Result();
+        boolean[] full = new boolean[H];
+        int mults = 0,
+            glass = 0;
+        ArrayDeque<int[]> bombs = new ArrayDeque<int[]>();
+        for (int y = 0; y < H; y++) {
+            full[y] = true;
+            for (int v : b[y]) if (v == 0) full[y] = false;
+            if (!full[y]) continue;
+            res.lines++;
+            for (int x = 0; x < W; x++) if (s[y][x] == BOMB) bombs.add(new int[] { x, y });
+        }
+        if (res.lines == 0) return res;
+        boolean[][] gone = new boolean[H][W];
+        for (int y = 0; y < H; y++) if (full[y]) Arrays.fill(gone[y], true);
+        while (!bombs.isEmpty()) {
+            int[] q = bombs.poll();
+            for (int y = q[1] - 1; y <= q[1] + 1; y++) for (int x = q[0] - 1; x <= q[0] + 1; x++) {
+                if (x < 0 || x >= W || y < 0 || y >= H || gone[y][x] || b[y][x] == 0) continue;
+                gone[y][x] = true;
+                res.blown++;
+                if (s[y][x] == BOMB) bombs.add(new int[] { x, y });
+            }
+        }
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            if (!gone[y][x]) continue;
+            if (s[y][x] == MULT) mults++;
+            if (s[y][x] == GOLD) res.coins += 5;
+            if (s[y][x] == GLASS) {
+                glass++;
+                res.shattered.add(id[y][x]);
+            }
+            b[y][x] = s[y][x] = id[y][x] = 0;
+        }
+        res.points = BASE[Math.min(res.lines, BASE.length - 1)] + BLAST_POINTS * res.blown;
+        res.mult = (Math.max(1, combo + 1) + 3 * mults) * (int) Math.pow(4, Math.min(glass, 4));
+        int to = H - 1;
+        for (int y = H - 1; y >= 0; y--) {
+            if (full[y]) continue;
+            b[to] = b[y].clone();
+            s[to] = s[y].clone();
+            id[to] = id[y].clone();
+            to--;
+        }
+        for (; to >= 0; to--) {
+            b[to] = new int[W];
+            s[to] = new int[W];
+            id[to] = new int[W];
+        }
+        return res;
+    }
+
+    /** What placing the current piece where it's aimed would do. Changes nothing. */
+    public Result preview() {
+        if (phase != PLAY) return null;
+        return resolve(Game.copy(board), Game.copy(sock), Game.copy(uid));
+    }
+
+    public void place() {
+        if (phase != PLAY) return;
+        Result res = resolve(board, sock, uid);
+        last = res;
+        combo = res.lines > 0 ? combo + 1 : 0;
+        coins += res.coins;
+        Piece used = hand.remove(sel);
+        for (int id : res.shattered) shatter(id);
+        if (!deck.contains(used)) draw.remove(used);
+        refill();
+        sel = Math.min(sel, hand.size() - 1);
+        int gained = res.total();
+        score += gained;
+        if (boss()) {
+            hp = Math.max(0, hp - gained);
+            rentMs += RENT_PER_LINE_MS * res.lines;
+            if (hp <= BOSS_HP / 2 && !angry) {
+                angry = true;
+                rentMs = Math.min(rentMs, ANGRY_RENT_MS);
+            }
+            if (hp == 0) {
+                phase = WON;
+                return;
+            }
+        } else {
+            piecesLeft--;
+            if (score >= target()) {
+                phase = REWARD;
+                roll();
+                return;
+            }
+            if (piecesLeft == 0) {
+                lose("Out of pieces");
+                return;
+            }
+        }
+        spawn();
+    }
+
+    /** Glass: the square leaves its deck piece forever. The last square of a deck stays. */
+    void shatter(int id) {
+        for (Piece p : deck)
+            for (Cell c : p.cells)
+                if (c.uid == id) {
+                    if (p.cells.size() > 1) {
+                        p.cells.remove(c);
+                        p.normalize();
+                    } else if (deck.size() > 1) {
+                        deck.remove(p);
+                        hand.remove(p);
+                        draw.remove(p);
+                    } else c.socket = NONE;
+                    return;
+                }
+    }
+
+    void lose(String why) {
+        phase = LOST;
+        lostWhy = why;
+    }
+
+    void roll() {
+        ArrayList<Integer> pool = new ArrayList<Integer>();
+        for (int i = 0; i < NAME.length; i++) pool.add(i);
+        Collections.shuffle(pool, rng);
+        for (int i = 0; i < 3; i++) offers[i] = pool.get(i);
+    }
+
+    public boolean reroll() {
+        if (phase != REWARD || coins < REROLL) return false;
+        coins -= REROLL;
+        roll();
+        return true;
+    }
+
+    public boolean canUse(int upgrade, Piece p) {
+        if (upgrade == SAW) return p.cells.size() > MIN_CELLS;
+        if (upgrade == GLUE) return p.cells.size() < MAX_CELLS;
+        if (upgrade == COPY) return deck.size() < MAX_DECK;
+        return true;
+    }
+
+    /**
+     * Applies an upgrade to a deck piece and starts the next floor. For sockets and the saw, (x, y)
+     * is a square of the piece; for glue it is an empty spot touching it; the copier ignores it.
+     */
+    public boolean apply(int upgrade, Piece p, int x, int y) {
+        if (phase != REWARD || !deck.contains(p) || !canUse(upgrade, p)) return false;
+        Cell at = null;
+        boolean touching = false;
+        for (Cell c : p.cells) {
+            if (c.x == x && c.y == y) at = c;
+            if (Math.abs(c.x - x) + Math.abs(c.y - y) == 1) touching = true;
+        }
+        if (upgrade < SAW) {
+            if (at == null) return false;
+            at.socket = upgrade + 1;
+        } else if (upgrade == SAW) {
+            if (at == null) return false;
+            p.cells.remove(at);
+            p.normalize();
+        } else if (upgrade == GLUE) {
+            if (at != null || !touching) return false;
+            p.cells.add(new Cell(x, y, NONE, nextUid++));
+            p.normalize();
+        } else {
+            Piece twin = new Piece();
+            twin.color = p.color;
+            for (Cell c : p.cells) twin.cells.add(new Cell(c.x, c.y, c.socket, nextUid++));
+            deck.add(twin);
+        }
+        nextFloor();
+        return true;
+    }
+
+    public void nextFloor() {
+        if (phase != REWARD) return;
+        floor++;
+        startFloor();
+    }
+
+    /** Real time, for the boss. Puzzle floors have no clock. */
+    public void tick(long ms) {
+        if (phase != PLAY || !boss()) return;
+        if (fits(piece(), rot, px, py + 1)) {
+            fall += ms;
+            if (fall >= (angry ? 550 : 750)) {
+                fall = 0;
+                py++;
+            }
+        } else {
+            lock += ms;
+            if (lock >= 500) place();
+        }
+        if (phase != PLAY) return;
+        rentMs -= ms;
+        if (rentMs <= 0) {
+            rentMs = angry ? ANGRY_RENT_MS : RENT_MS;
+            raiseFloor();
+        }
+    }
+
+    void raiseFloor() {
+        for (int v : board[0])
+            if (v != 0) {
+                lose("The Landlord raised the roof into you");
+                return;
+            }
+        for (int y = 0; y < H - 1; y++) {
+            board[y] = board[y + 1];
+            sock[y] = sock[y + 1];
+            uid[y] = uid[y + 1];
+        }
+        board[H - 1] = new int[W];
+        sock[H - 1] = new int[W];
+        uid[H - 1] = new int[W];
+        garbageRow(H - 1, 1);
+        while (!fits(piece(), rot, px, py)) {
+            if (py == 0) {
+                lose("The Landlord raised the roof into you");
+                return;
+            }
+            py--;
+        }
+    }
+}
