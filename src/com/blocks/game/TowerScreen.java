@@ -146,7 +146,7 @@ class TowerScreen {
         savedAs = fingerprint();
         // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
         run.settle();
-        if (run.phase == Rogue.SHOP || run.buying) paidFloor = run.floor;
+        paidFloor = run.phase == Rogue.SHOP || run.buying ? run.floor : -1;
         paused = !mother && run.phase != Rogue.LOST;
         run.brace();
     }
@@ -171,6 +171,7 @@ class TowerScreen {
 
     void restart() {
         run = new Rogue(new Rng(new Random().nextLong()));
+        paidFloor = -1;
         undoSnap = null;
         paused = intro = gift = abandonArmed = false;
         shake = shownScore = 0;
@@ -1028,7 +1029,7 @@ class TowerScreen {
                     0xffe2e8f0
                 );
             }
-            // strikes, on the right of the charm row (hearts take their place on puzzle floors)
+            // strikes, on the right of the charm row; a spare heart adds a fourth
             int slots = run.maxStrikes();
             for (int i = 0; i < slots; i++) {
                 boolean bonus = i == Rogue.STRIKES;

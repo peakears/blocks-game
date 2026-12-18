@@ -87,7 +87,7 @@ public class Rogue {
         "Rent comes due 2 pieces later",
         "Each missed rent makes 1 fewer junk row",
         "x1.5 points while the rent clock is frozen",
-        "Every junk row hides a powerup",
+        "Every missed rent hides a powerup in the junk",
     };
     public static final String[] ICON = {
         "\uD83D\uDC8E",
@@ -238,7 +238,7 @@ public class Rogue {
     public int shopUpgrade = -1;
     public boolean buying;
     public static final int UP_PRICE = 8;
-    /** Arriving at the Landlord with 2 or more hearts forgives the first strike. */
+    /** Arriving at the Landlord with 2 or more hearts gives a fourth strike. */
     public boolean cushion;
 
     // The tower: each level between the first and the Landlord offers two rooms.
