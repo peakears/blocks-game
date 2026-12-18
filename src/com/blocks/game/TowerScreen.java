@@ -1107,6 +1107,34 @@ class TowerScreen {
             }
         }
         int[][] pieceSquares = Game.cells(g.type, g.rot);
+        if (run.phase == Rogue.PLAY && !g.over) {
+            // where the upgrades will land, and how far a bomb will reach
+            int gy = g.ghostY();
+            for (int i = 0; i < 4; i++) {
+                int up = g.upgrades[g.type][i];
+                if (up == 0) continue;
+                int gx = g.px + pieceSquares[i][0],
+                    gyy = gy + pieceSquares[i][1];
+                if (up == Game.UP_BOMB) {
+                    p.setColor(0x38f43f5e);
+                    r.set(
+                        bx + Math.max(0, gx - 1) * cell,
+                        by + Math.max(0, gyy - 1) * cell,
+                        bx + Math.min(Game.W, gx + 2) * cell,
+                        by + Math.min(Game.H, gyy + 2) * cell
+                    );
+                    c.drawRoundRect(r, cell * .2f, cell * .2f, p);
+                }
+                text(
+                    c,
+                    Rogue.UP_ICON[up - 1],
+                    bx + (gx + .5f) * cell,
+                    by + (gyy + .78f) * cell,
+                    cell * .62f,
+                    0xc0ffffff
+                );
+            }
+        }
         for (int i = 0; i < 4; i++) if (run.phase == Rogue.PLAY && g.upgrades[g.type][i] != 0) text(
             c,
             Rogue.UP_ICON[g.upgrades[g.type][i] - 1],
