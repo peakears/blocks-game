@@ -1703,7 +1703,7 @@ class TowerScreen {
             c,
             "One upgrade for sale each visit. After buying,",
             w / 2,
-            t + 96 * u,
+            t + 100 * u,
             3.2f * u,
             0xff94a3b8
         );
