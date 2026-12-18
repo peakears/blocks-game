@@ -341,6 +341,7 @@ public class Game {
         blasted.add(new int[] { x, y, board[y][x] });
         board[y][x] = 0;
         power[y][x] = 0;
+        sock[y][x] = 0;
     }
 
     private void secondWind() {
@@ -406,10 +407,12 @@ public class Game {
                         int to = H - 1;
                         for (int j = H - 1; j >= 0; j--) if (board[j][i] != 0) {
                             int v = board[j][i],
-                                pw = power[j][i];
-                            board[j][i] = power[j][i] = 0;
+                                pw = power[j][i],
+                                sk = sock[j][i];
+                            board[j][i] = power[j][i] = sock[j][i] = 0;
                             board[to][i] = v;
                             power[to][i] = pw;
+                            sock[to][i] = sk;
                             to--;
                         }
                     }

@@ -293,4 +293,139 @@ public class UpgradeTest {
         assertEquals(r.shopUpgrade, back.shopUpgrade);
         assertEquals(20, back.coins);
     }
+
+    int landlordCharms(Rogue r) {
+        int n = 0;
+        for (int id : r.offers) if (Rogue.landlordCharm(id)) n++;
+        return n;
+    }
+
+    @Test
+    public void theShopBeforeTheLandlordSellsTwoCharmsMadeForHim() {
+        for (int seed = 0; seed < 20; seed++) {
+            Rogue r = new Rogue(new Rng(seed));
+            r.floor = Rogue.TARGET.length - 1;
+            r.startFloor();
+            r.winFloor();
+            assertEquals(2, landlordCharms(r));
+            assertEquals(3, r.offers.size());
+            r.coins = 99;
+            r.reroll();
+            assertEquals(2, landlordCharms(r));
+        }
+    }
+
+    @Test
+    public void otherShopsAndGiftsNeverSellThem() {
+        for (int seed = 0; seed < 40; seed++) {
+            Rogue r = new Rogue(new Rng(seed));
+            r.winFloor();
+            assertEquals(0, landlordCharms(r));
+            r.coins = 99;
+            for (int i = 0; i < 5; i++) {
+                r.reroll();
+                assertEquals(0, landlordCharms(r));
+            }
+            r = new Rogue(new Rng(seed));
+            r.bless(1);
+            r.bless(2);
+            for (int id : r.charms) assertFalse(Rogue.landlordCharm(id));
+        }
+    }
+
+    Rogue landlord(int charm) {
+        Rogue r = new Rogue(new Rng(9));
+        r.floor = Rogue.TARGET.length;
+        r.startFloor();
+        r.hearts = 1;
+        r.charms.add(charm);
+        return r;
+    }
+
+    @Test
+    public void rentControlGivesTwoMorePieces() {
+        assertEquals(Rogue.RENT_PIECES + 2, landlord(Rogue.RENT_CONTROL).rentPieces());
+        assertEquals(Rogue.RENT_PIECES, landlord(Rogue.PURIST).rentPieces());
+    }
+
+    @Test
+    public void theLoopholeTakesOneJunkRowOff() {
+        assertEquals(Rogue.RENT_ROWS - 1, landlord(Rogue.LOOPHOLE).rentRows());
+        Rogue r = landlord(Rogue.LOOPHOLE);
+        r.angry = true;
+        assertEquals(Rogue.ANGRY_RENT_ROWS - 1, r.rentRows());
+    }
+
+    @Test
+    public void noiseComplaintOnlyHelpsWhileTheClockIsFrozen() {
+        Rogue r = landlord(Rogue.NOISE_COMPLAINT);
+        r.stun = 0;
+        assertEquals(1000, r.bossGain(1000));
+        r.stun = 1;
+        assertEquals(1500, r.bossGain(1000));
+        Rogue plain = landlord(Rogue.PURIST);
+        plain.stun = 3;
+        assertEquals(1000, plain.bossGain(1000));
+    }
+
+    @Test
+    public void theMasterKeyAlwaysHidesAPowerup() {
+        Rogue r = landlord(Rogue.MASTER_KEY);
+        for (int i = 0; i < 100; i++) assertTrue(r.gemRoll());
+    }
+
+    @Test
+    public void landlordCharmsSurviveASave() {
+        Rogue r = landlord(Rogue.MASTER_KEY);
+        r.charms.add(Rogue.RENT_CONTROL);
+        Rogue back = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertEquals(r.charms, back.charms);
+    }
+
+    @Test
+    public void everyThirdJunkLineEarnsASweep() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.bag().clear();
+        r.junkCleared(1);
+        r.junkCleared(1);
+        assertEquals(0, r.bag().size());
+        assertEquals(2, r.broom);
+        r.junkCleared(1);
+        assertEquals(1, r.bag().size());
+        assertEquals(Rogue.BOMB, (int) r.bag().get(0));
+        assertEquals(0, r.broom);
+        assertTrue((r.news & Rogue.BROOM) != 0);
+    }
+
+    @Test
+    public void youCanHoldTwoSweepsAndTheMeterWaits() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.bag().clear();
+        r.junkCleared(9);
+        // 3 lines at a time: one Sweep per call; a big clear pays one and keeps the rest, capped
+        assertEquals(1, r.bag().size());
+        r.junkCleared(3);
+        assertEquals(2, r.sweeps());
+        r.junkCleared(3);
+        assertEquals(2, r.sweeps());
+        assertEquals(3, r.broom);
+        r.bag().remove(0);
+        r.junkCleared(0);
+        assertEquals(2, r.sweeps());
+        assertEquals(0, r.broom);
+    }
+
+    @Test
+    public void theBroomMeterIsSaved() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.junkCleared(2);
+        Rogue back = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertEquals(2, back.broom);
+    }
 }
