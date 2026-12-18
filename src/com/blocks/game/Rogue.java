@@ -10,7 +10,8 @@ public class Rogue {
         WON = 2,
         LOST = 3,
         MAP = 4,
-        RETRY = 5;
+        RETRY = 5,
+        PICK = 6;
 
     // Balance knobs, all in one place for playtesting.
     static final int[] TARGET = { 150, 420, 1050 };
@@ -140,10 +141,12 @@ public class Rogue {
             for (int y = Game.H - 1; y >= 2; y--) {
                 g.board[y] = g.board[y - 2];
                 g.power[y] = g.power[y - 2];
+                g.sock[y] = g.sock[y - 2];
             }
             for (int y = 0; y < 2; y++) {
                 g.board[y] = new int[Game.W];
                 g.power[y] = new int[Game.W];
+                g.sock[y] = new int[Game.W];
             }
             // the stack may have dropped onto the piece: keep it tucked if we can, or else
             // send it back to the top, which the bomb has just emptied
@@ -161,6 +164,31 @@ public class Rogue {
     }
 
     public boolean angry, undoUsed;
+
+    // Piece upgrades: a square on one of your shapes that does something when it's cleared.
+    // The ids are Game.UP_* minus one.
+    static final String[] UP_ID = { "bomb", "freeze", "gold", "mult" };
+    public static final String[] UP_NAME = { "Bomb", "Freeze", "Gold", "Mult" };
+    public static final String[] UP_ICON = { "\uD83D\uDCA3", "\u2744", "\uD83E\uDE99", "\u26A1" };
+    public static final String[] UP_DESC = {
+        "Blows up the squares around it",
+        "2 free pieces (stops the rent clock)",
+        "+5 coins",
+        "+3 mult",
+    };
+    static final int MAX_PER_SHAPE = 2,
+        UP_COINS = 5,
+        BLAST_POINTS = 5,
+        UP_MULT = 3,
+        UP_FREE = 2;
+    static final float EXTRA_UPGRADE_CHANCE = .3f;
+    /** The two upgrades on offer, and which one the player has picked so far (-1: none). */
+    public final int[] pickOffers = new int[2];
+    public int pickChosen = -1;
+    /** The upgrade for sale this shop visit (-1: none, or already bought), and whether a purchase is mid-way. */
+    public int shopUpgrade = -1;
+    public boolean buying;
+    public static final int UP_PRICE = 8;
     /** Arriving at the Landlord with 2 or more hearts forgives the first strike. */
     public boolean cushion;
 
@@ -292,7 +320,7 @@ public class Rogue {
         "cheapskate",
     };
     static final String[] POWER_ID = { "reroll", "bomb", "long_boy" };
-    static final String[] PHASE_ID = { "play", "shop", "won", "lost", "map", "retry" };
+    static final String[] PHASE_ID = { "play", "shop", "won", "lost", "map", "retry", "pick" };
     static final String[] MODE_ID = { "turns", "notice", "frenzy" };
 
     void write(Map<String, Object> m) {
@@ -314,6 +342,12 @@ public class Rogue {
         tw.put("took", tk);
         tw.put("roomKind", roomKind);
         tw.put("note", note);
+        List<String> po = new ArrayList<String>();
+        for (int id : pickOffers) po.add(UP_ID[id]);
+        tw.put("pickOffers", po);
+        tw.put("pickChosen", pickChosen);
+        tw.put("shopUpgrade", shopUpgrade < 0 ? "none" : UP_ID[shopUpgrade]);
+        tw.put("buying", buying);
         m.put("tower", tw);
         m.put("charms", names(CHARM_ID, charms));
         m.put("offers", names(CHARM_ID, offers));
@@ -377,6 +411,13 @@ public class Rogue {
         ).intValue();
         r.roomKind = Save.Read.num(tw, "roomKind", FIGHT) == HARD ? HARD : FIGHT;
         r.note = Save.Read.str(tw, "note", "");
+        List<?> po = Save.Read.list(tw, "pickOffers");
+        for (int i = 0; i < 2; i++) r.pickOffers[i] =
+            i < po.size() ? Math.max(0, Arrays.asList(UP_ID).indexOf(po.get(i))) : i;
+        r.pickChosen = Save.Read.num(tw, "pickChosen", -1);
+        if (r.pickChosen < -1 || r.pickChosen > 1) r.pickChosen = -1;
+        r.shopUpgrade = Arrays.asList(UP_ID).indexOf(Save.Read.str(tw, "shopUpgrade", "none"));
+        r.buying = Save.Read.bool(tw, "buying", false) && r.phase == PICK && r.pickChosen >= 0;
         if (
             r.phase == MAP &&
             (r.floor < 1 ||
@@ -605,8 +646,11 @@ public class Rogue {
                 if (g.clearedRows[i] == Game.H - 1) bottom = true;
                 for (int v : g.clearedCells[i]) if (v == RED) red++;
             }
-            lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1);
-            lastMult = mult(n, g.combo, red);
+            lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
+            lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
+            coins += UP_COINS * g.goldCleared;
+            if (boss()) stun += UP_FREE * g.freezeCleared;
+            else piecesLeft += UP_FREE * g.freezeCleared;
             lastFired = fired(n, red, bottom);
             int gained = lastPoints * lastMult;
             if (gained > bestMove) {
@@ -654,9 +698,70 @@ public class Rogue {
         interest = Math.min(5, coins / 5);
         payout = (PAYOUT + piecesLeft / 3) * (roomKind == HARD ? 2 : 1);
         coins += payout + interest;
-        phase = SHOP;
         reroll = START_REROLL;
+        shopUpgrade = 0;
         stock();
+        // the first floor and every tough fight always give one; a normal fight sometimes does
+        if (floor == 0 || roomKind == HARD || rng.nextFloat() < EXTRA_UPGRADE_CHANCE) {
+            int first = rng.nextInt(UP_ID.length),
+                second = (first + 1 + rng.nextInt(UP_ID.length - 1)) % UP_ID.length;
+            pickOffers[0] = first;
+            pickOffers[1] = second;
+            pickChosen = -1;
+            phase = PICK;
+        } else phase = SHOP;
+    }
+
+    /** First step of a reward: which of the two upgrades. */
+    public boolean pick(int i) {
+        if (phase != PICK || i < 0 || i > 1) return false;
+        pickChosen = i;
+        return true;
+    }
+
+    /** Starts buying the shop's upgrade: on to choosing a shape, and nothing is paid until then. */
+    public boolean buyUpgrade() {
+        if (phase != SHOP || shopUpgrade < 0 || coins < UP_PRICE) return false;
+        boolean room = false;
+        for (int s = 0; s < 7; s++) room |= canUpgrade(s);
+        if (!room) return false;
+        buying = true;
+        pickOffers[0] = pickOffers[1] = shopUpgrade;
+        pickChosen = 0;
+        phase = PICK;
+        return true;
+    }
+
+    public void cancelBuy() {
+        if (phase != PICK || !buying) return;
+        buying = false;
+        pickChosen = -1;
+        phase = SHOP;
+    }
+
+    /** Can this shape take another upgrade? */
+    public boolean canUpgrade(int shape) {
+        int n = 0;
+        for (int v : g.upgrades[shape]) if (v != 0) n++;
+        return n < MAX_PER_SHAPE;
+    }
+
+    /** Second step: which shape gets it. The square is chosen at random. */
+    public boolean upgrade(int shape) {
+        if (
+            phase != PICK || pickChosen < 0 || shape < 0 || shape > 6 || !canUpgrade(shape)
+        ) return false;
+        ArrayList<Integer> free = new ArrayList<Integer>();
+        for (int i = 0; i < 4; i++) if (g.upgrades[shape][i] == 0) free.add(i);
+        g.upgrades[shape][free.get(rng.nextInt(free.size()))] = pickOffers[pickChosen] + 1;
+        if (buying) {
+            coins -= UP_PRICE;
+            shopUpgrade = -1;
+            buying = false;
+        }
+        pickChosen = -1;
+        phase = SHOP;
+        return true;
     }
 
     void stock() {
@@ -665,6 +770,8 @@ public class Rogue {
         for (int i = 0; i < NAME.length; i++) if (!has(i)) pool.add(i);
         Collections.shuffle(pool, rng);
         for (int i = 0; i < Math.min(3, pool.size()); i++) offers.add(pool.get(i));
+        // one upgrade a visit: rerolling changes which, but can't bring a bought one back
+        if (shopUpgrade >= 0) shopUpgrade = rng.nextInt(UP_ID.length);
     }
 
     public boolean buy(int slot) {
@@ -815,8 +922,10 @@ public class Rogue {
         for (int y = 0; y < Game.H - 1; y++) {
             g.board[y] = g.board[y + 1];
             g.power[y] = g.power[y + 1];
+            g.sock[y] = g.sock[y + 1];
         }
         g.power[Game.H - 1] = new int[Game.W];
+        g.sock[Game.H - 1] = new int[Game.W];
         int[] row = new int[Game.W];
         Arrays.fill(row, GARBAGE);
         int hole = rng.nextInt(Game.W);

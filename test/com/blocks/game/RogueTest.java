@@ -393,6 +393,7 @@ public class RogueTest {
     public void reachingTheTargetOpensTheShop() {
         r.score = r.target() - 120;
         clear(4, 1);
+        claim(r);
         assertEquals(Rogue.SHOP, r.phase);
     }
 
@@ -531,6 +532,7 @@ public class RogueTest {
         r.piecesLeft = 1;
         r.score = r.target() - 120;
         clear(4, 1);
+        claim(r);
         assertEquals(Rogue.SHOP, r.phase);
     }
 
@@ -547,6 +549,7 @@ public class RogueTest {
     public void payoutIncludesUnusedPiecesAndInterest() {
         r.coins = 12;
         r.winFloor();
+        claim(r);
         assertEquals(12 + Rogue.PAYOUT + 10 + 2, r.coins);
     }
 
@@ -554,6 +557,7 @@ public class RogueTest {
     public void buyingSpendsCoins() {
         r.coins = 100;
         r.winFloor();
+        claim(r);
         int id = r.offers.get(0),
             before = r.coins;
         assertTrue(r.buy(0));
@@ -564,6 +568,7 @@ public class RogueTest {
     @Test
     public void cannotBuyWhenBroke() {
         r.winFloor();
+        claim(r);
         r.coins = 0;
         assertFalse(r.buy(0));
     }
@@ -571,6 +576,7 @@ public class RogueTest {
     @Test
     public void cannotBuyWithFullSlots() {
         r.winFloor();
+        claim(r);
         r.coins = 100;
         for (int i = 0; i < 5; i++) r.charms.add(-1);
         assertFalse(r.buy(0));
@@ -580,6 +586,7 @@ public class RogueTest {
     public void sellingGivesHalfBack() {
         r.charms.add(Rogue.VIOLIN);
         r.winFloor();
+        claim(r);
         int before = r.coins;
         assertTrue(r.sell(0));
         assertEquals(before + 5, r.coins);
@@ -588,6 +595,7 @@ public class RogueTest {
     @Test
     public void rerollGetsMoreExpensive() {
         r.winFloor();
+        claim(r);
         r.coins = 20;
         assertTrue(r.reroll());
         assertTrue(r.reroll());
@@ -599,6 +607,7 @@ public class RogueTest {
         r.score = r.target() - 120;
         clear(4, 1);
         r.g.board[19][0] = 3;
+        claim(r);
         r.next();
         assertEquals(Rogue.MAP, r.phase);
         r.choose(fightSide());
@@ -801,6 +810,8 @@ public class RogueTest {
 
     void toTheMap() {
         r.winFloor();
+        claim(r);
+        claim(r);
         r.next();
     }
 
@@ -860,6 +871,7 @@ public class RogueTest {
         r.coins = 0;
         r.piecesLeft = 0;
         r.winFloor();
+        claim(r);
         assertEquals(Rogue.PAYOUT * 2, r.coins);
     }
 
@@ -949,5 +961,12 @@ public class RogueTest {
         r.rentIn = 1;
         r.bossTurn(0);
         assertEquals(1, r.strikes);
+    }
+
+    /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */
+    static void claim(Rogue r) {
+        if (r.phase != Rogue.PICK) return;
+        r.pick(0);
+        r.upgrade(0);
     }
 }
