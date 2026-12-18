@@ -384,4 +384,48 @@ public class UpgradeTest {
         ).run;
         assertEquals(r.charms, back.charms);
     }
+
+    @Test
+    public void everyThirdJunkLineEarnsASweep() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.bag().clear();
+        r.junkCleared(1);
+        r.junkCleared(1);
+        assertEquals(0, r.bag().size());
+        assertEquals(2, r.broom);
+        r.junkCleared(1);
+        assertEquals(1, r.bag().size());
+        assertEquals(Rogue.BOMB, (int) r.bag().get(0));
+        assertEquals(0, r.broom);
+        assertTrue((r.news & Rogue.BROOM) != 0);
+    }
+
+    @Test
+    public void youCanHoldTwoSweepsAndTheMeterWaits() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.bag().clear();
+        r.junkCleared(9);
+        // 3 lines at a time: one Sweep per call; a big clear pays one and keeps the rest, capped
+        assertEquals(1, r.bag().size());
+        r.junkCleared(3);
+        assertEquals(2, r.sweeps());
+        r.junkCleared(3);
+        assertEquals(2, r.sweeps());
+        assertEquals(3, r.broom);
+        r.bag().remove(0);
+        r.junkCleared(0);
+        assertEquals(2, r.sweeps());
+        assertEquals(0, r.broom);
+    }
+
+    @Test
+    public void theBroomMeterIsSaved() {
+        Rogue r = landlord(Rogue.PURIST);
+        r.junkCleared(2);
+        Rogue back = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertEquals(2, back.broom);
+    }
 }

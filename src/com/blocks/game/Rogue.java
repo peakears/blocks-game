@@ -37,7 +37,8 @@ public class Rogue {
         FRENZY = 2;
     public static final int PAID = 1,
         STRIKE = 2,
-        SURVIVED = 4;
+        SURVIVED = 4,
+        BROOM = 8;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
         START_REROLL = 2,
@@ -127,8 +128,34 @@ public class Rogue {
     public static final int REROLL_PIECE = 0,
         BOMB = 1,
         LONG_BOY = 2;
-    public static final String[] POWER_NAME = { "Reroll", "Bomb", "Long boy" };
-    public static final String[] POWER_ICON = { "\uD83C\uDFB2", "\uD83D\uDCA3", "\uD83D\uDCCF" };
+    public static final String[] POWER_NAME = { "Reroll", "Sweep", "Long boy" };
+    public static final String[] POWER_ICON = { "\uD83C\uDFB2", "\uD83E\uDDF9", "\uD83D\uDCCF" };
+
+    /** Junk lines cleared per Sweep the janitor's brooms pay out, and how many you can hold. */
+    static final int JUNK_PER_SWEEP = 3,
+        MAX_SWEEPS = 2;
+    /** Junk lines cleared towards the next Sweep. */
+    public int broom;
+
+    int sweeps() {
+        int n = 0;
+        for (int id : bag()) if (id == BOMB) n++;
+        return n;
+    }
+
+    /** The janitor left brooms in the junk: every few junk lines cleared earn a Sweep. */
+    void junkCleared(int rows) {
+        broom += rows;
+        if (broom < JUNK_PER_SWEEP) return;
+        if (sweeps() < MAX_SWEEPS && bag().size() < BAG_SIZE) {
+            bag().add(BOMB);
+            broom -= JUNK_PER_SWEEP;
+            news |= BROOM;
+        }
+        // no room: the meter waits, full, until there is
+        broom = Math.min(broom, JUNK_PER_SWEEP);
+    }
+
     public int swaps;
     private ArrayList<Integer> bag;
 
@@ -378,6 +405,7 @@ public class Rogue {
         m.put("charms", names(CHARM_ID, charms));
         m.put("offers", names(CHARM_ID, offers));
         m.put("swaps", swaps);
+        m.put("broom", broom);
         m.put("powerups", names(POWER_ID, bag()));
         m.put("score", score);
         m.put("piecesLeft", piecesLeft);
@@ -453,6 +481,7 @@ public class Rogue {
         ids(CHARM_ID, m, "charms", r.charms);
         ids(CHARM_ID, m, "offers", r.offers);
         r.swaps = Save.Read.num(m, "swaps", MAX_SWAPS);
+        r.broom = Save.Read.num(m, "broom", 0);
         ids(POWER_ID, m, "powerups", r.bag());
         r.score = Save.Read.num(m, "score", 0);
         r.piecesLeft = Save.Read.num(m, "piecesLeft", 0);
@@ -677,10 +706,17 @@ public class Rogue {
                 red = 0;
             totalLines += n;
             boolean bottom = false;
+            int junk = 0;
             for (int i = 0; i < n; i++) {
                 if (g.clearedRows[i] == Game.H - 1) bottom = true;
-                for (int v : g.clearedCells[i]) if (v == RED) red++;
+                boolean junky = false;
+                for (int v : g.clearedCells[i]) {
+                    if (v == RED) red++;
+                    if (v == GARBAGE) junky = true;
+                }
+                if (junky) junk++;
             }
+            if (boss() && junk > 0) junkCleared(junk);
             lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
             lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
             coins += UP_COINS * g.goldCleared;

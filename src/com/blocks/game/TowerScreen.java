@@ -581,6 +581,9 @@ class TowerScreen {
                 );
                 shake = 1;
                 fx.vibrate(200);
+            } else if ((run.news & Rogue.BROOM) != 0) {
+                announce("SWEEP EARNED", 0xff4ade80);
+                fx.vibrate(40);
             } else announce("RENT BLOCKED", 0xfffacc15);
             run.news = 0;
         }
@@ -769,8 +772,20 @@ class TowerScreen {
                 0xffffffff
             );
         }
+        if (run.boss()) {
+            // the janitor's brooms: junk lines cleared towards the next Sweep
+            for (int i = 0; i < Rogue.JUNK_PER_SWEEP; i++) {
+                p.setColor(i < run.broom ? 0xff4ade80 : 0xff263044);
+                c.drawCircle(
+                    bagSlots[1].centerX() + (i - 1) * 3.4f * u,
+                    bagSlots[2].bottom + 2.6f * u,
+                    1.1f * u,
+                    p
+                );
+            }
+        }
         if (armedSlot >= 0 && armedSlot < n) {
-            float y = bagSlots[2].bottom + 6 * u;
+            float y = bagSlots[2].bottom + 9 * u;
             text(
                 c,
                 Rogue.POWER_NAME[run.bag().get(armedSlot)],
