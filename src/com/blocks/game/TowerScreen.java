@@ -1669,19 +1669,15 @@ class TowerScreen {
                 0xff64748b
             );
         }
-        text(c, "UPGRADES", w / 2, t + 80.5f * u, 3.6f * u, 0xff94a3b8);
-        for (int i = 0; i < Rogue.UP_NAME.length; i++) {
-            float y = t + (87 + i * 7.6f) * u;
-            text(c, Rogue.UP_ICON[i], 12 * u, y, 4.8f * u, 0xffffffff);
-            text(
-                c,
-                Rogue.UP_NAME[i] + "  \u00b7  " + Rogue.UP_DESC[i],
-                w / 2 + 5 * u,
-                y - .4f * u,
-                3.1f * u,
-                0xffcbd5e1
-            );
-        }
+        text(c, "One upgrade for sale each visit.", w / 2, t + 82 * u, 3.4f * u, 0xff94a3b8);
+        text(
+            c,
+            "Buy it, then pick which piece carries it.",
+            w / 2,
+            t + 87.5f * u,
+            3.4f * u,
+            0xff94a3b8
+        );
     }
 
     /** Your seven pieces and the upgrades each carries. */
@@ -1697,8 +1693,19 @@ class TowerScreen {
             r.set(cx - cw / 2 + .8f * u, top, cx + cw / 2 - .8f * u, top + 26 * u);
             c.drawRoundRect(r, 3.5f * u, 3.5f * u, p);
             int[][] sq = Game.cells(type, 0);
-            float ox = cx - (type == 0 ? 2 : type == 1 ? 1 : 1.5f) * ns,
-                oy = top + (type == 0 ? 4 : 3) * u + (type == 0 ? 0 : ns * .5f);
+            int x0 = 9,
+                x1 = 0,
+                y0 = 9,
+                y1 = 0;
+            for (int[] q : sq) {
+                x0 = Math.min(x0, q[0]);
+                x1 = Math.max(x1, q[0]);
+                y0 = Math.min(y0, q[1]);
+                y1 = Math.max(y1, q[1]);
+            }
+            // centred in the space above the count
+            float ox = cx - ((x1 - x0 + 1) * ns) / 2 - x0 * ns,
+                oy = top + (20 * u - (y1 - y0 + 1) * ns) / 2 - y0 * ns;
             int n = 0;
             for (int k = 0; k < 4; k++) {
                 block(c, ox + sq[k][0] * ns, oy + sq[k][1] * ns, ns, GameView.COL[type]);
