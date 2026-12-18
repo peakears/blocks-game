@@ -225,6 +225,12 @@ public class Rogue {
         "+5 coins",
         "+3 mult",
     };
+    public static final String[] UP_LONG = {
+        "When this square clears, it blows up the squares around it.",
+        "When this square clears, you get 2 free pieces. Against the Landlord, the rent clock stops.",
+        "When this square clears, you earn 5 coins.",
+        "When this square clears, that clear scores +3 mult.",
+    };
     static final int MAX_PER_SHAPE = 2,
         UP_COINS = 5,
         BLAST_POINTS = 5,

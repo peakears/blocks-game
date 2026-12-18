@@ -41,6 +41,18 @@ class TowerScreen {
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     /** Shop tabs: charms for sale, the upgrade for sale, and your pieces. */
     static final String[] SHOP_TABS = { "Charms", "Upgrade", "Shapes" };
+    static final int[] UP_TINT = { 0xb0f43f5e, 0xb038bdf8, 0xb0facc15, 0xb0a78bfa };
+    static final String[][] SHOP_ABOUT = {
+        {
+            "Charms boost your score for the whole run.",
+            "You can hold 5. Tap one of yours twice to sell it.",
+        },
+        {
+            "An upgrade sits on one square of a piece",
+            "and fires whenever that square is cleared.",
+        },
+        { "Your 7 pieces. An icon marks a square that", "carries an upgrade (up to 2 per piece)." },
+    };
     final RectF[] tabBtns = { new RectF(), new RectF(), new RectF() };
     final RectF upgradeCard = new RectF();
     int shopTab;
@@ -241,8 +253,8 @@ class TowerScreen {
             top + 47 * u
         );
         for (int i = 0; i < 3; i++) {
-            float y = top + (51 + i * 19.5f) * u;
-            offerCards[i].set(6 * u, y, w - 6 * u, y + 18 * u);
+            float y = top + (61 + i * 19) * u;
+            offerCards[i].set(6 * u, y, w - 6 * u, y + 17.5f * u);
             float tw = (w - 12 * u - 2 * 2.5f * u) / 3;
             tabBtns[i].set(
                 6 * u + i * (tw + 2.5f * u),
@@ -251,7 +263,7 @@ class TowerScreen {
                 top + 48 * u
             );
         }
-        upgradeCard.set(6 * u, top + 51 * u, w - 6 * u, top + 73 * u);
+        upgradeCard.set(6 * u, top + 61 * u, w - 6 * u, top + 92 * u);
         for (int i = 0; i < 5; i++) {
             float y = top + (124 + i * 8.7f) * u;
             ownedCards[i].set(6 * u, y, w - 6 * u, y + 7.7f * u);
@@ -1196,13 +1208,22 @@ class TowerScreen {
                     );
                     c.drawRoundRect(r, cell * .2f, cell * .2f, p);
                 }
+                // a bright tile under the icon so it can't be missed on the faint ghost
+                p.setColor(UP_TINT[up - 1]);
+                r.set(
+                    bx + (gx + .08f) * cell,
+                    by + (gyy + .08f) * cell,
+                    bx + (gx + .92f) * cell,
+                    by + (gyy + .92f) * cell
+                );
+                c.drawRoundRect(r, cell * .2f, cell * .2f, p);
                 text(
                     c,
                     Rogue.UP_ICON[up - 1],
                     bx + (gx + .5f) * cell,
                     by + (gyy + .78f) * cell,
                     cell * .62f,
-                    0xc0ffffff
+                    0xffffffff
                 );
             }
         }
@@ -1564,6 +1585,9 @@ class TowerScreen {
                 on ? 0xffffffff : 0xff94a3b8
             );
         }
+        String[] about = SHOP_ABOUT[shopTab];
+        text(c, about[0], w / 2, t + 53.5f * u, 3.1f * u, 0xff94a3b8);
+        text(c, about[1], w / 2, t + 58 * u, 3.1f * u, 0xff94a3b8);
         if (shopTab == 1) drawShopUpgrade(c, w, t);
         else if (shopTab == 2) drawShopShapes(c, w, t);
         for (int i = 0; shopTab == 0 && i < run.offers.size(); i++) {
@@ -1634,26 +1658,32 @@ class TowerScreen {
             text(
                 c,
                 Rogue.UP_ICON[id],
-                b.left + 13 * u,
+                b.left + 12 * u,
                 b.centerY() + 4 * u,
                 10 * u,
                 can ? 0xffffffff : 0x66ffffff
             );
+            float mid = b.centerX() + 7 * u;
+            text(c, Rogue.UP_NAME[id], mid, b.top + 8 * u, 5.6f * u, can ? 0xffffffff : 0xff64748b);
+            String say = Rogue.UP_LONG[id];
+            int cut = say.length() > 34 ? say.lastIndexOf(' ', 34) : -1;
+            if (cut < 0) text(c, say, mid, b.top + 13.5f * u, 3.1f * u, 0xffcbd5e1);
+            else {
+                text(c, say.substring(0, cut), mid, b.top + 13.5f * u, 3.1f * u, 0xffcbd5e1);
+                String rest = say.substring(cut + 1);
+                int cut2 = rest.length() > 36 ? rest.lastIndexOf(' ', 36) : -1;
+                if (cut2 < 0) text(c, rest, mid, b.top + 17.5f * u, 3.1f * u, 0xffcbd5e1);
+                else {
+                    text(c, rest.substring(0, cut2), mid, b.top + 17.5f * u, 3.1f * u, 0xffcbd5e1);
+                    text(c, rest.substring(cut2 + 1), mid, b.top + 21.5f * u, 3.1f * u, 0xffcbd5e1);
+                }
+            }
             text(
                 c,
-                Rogue.UP_NAME[id],
-                b.centerX() + 7 * u,
-                b.top + 8.5f * u,
-                5.6f * u,
-                can ? 0xffffffff : 0xff64748b
-            );
-            text(c, Rogue.UP_DESC[id], b.centerX() + 7 * u, b.top + 14 * u, 3.2f * u, 0xff94a3b8);
-            text(
-                c,
-                Rogue.UP_PRICE + " coins \u00b7 tap to pick a shape",
-                b.centerX() + 7 * u,
-                b.top + 19 * u,
-                3.2f * u,
+                Rogue.UP_PRICE + " coins \u00b7 tap to buy",
+                mid,
+                b.bottom - 2.2f * u,
+                3.3f * u,
                 can ? 0xfffacc15 : 0xff64748b
             );
         } else {
@@ -1669,15 +1699,15 @@ class TowerScreen {
                 0xff64748b
             );
         }
-        text(c, "One upgrade for sale each visit.", w / 2, t + 82 * u, 3.4f * u, 0xff94a3b8);
         text(
             c,
-            "Buy it, then pick which piece carries it.",
+            "One upgrade for sale each visit. After buying,",
             w / 2,
-            t + 87.5f * u,
-            3.4f * u,
+            t + 96 * u,
+            3.2f * u,
             0xff94a3b8
         );
+        text(c, "you pick which piece carries it.", w / 2, t + 104.5f * u, 3.2f * u, 0xff94a3b8);
     }
 
     /** Your seven pieces and the upgrades each carries. */
@@ -1688,9 +1718,9 @@ class TowerScreen {
             int row = type / 4,
                 col = type % 4;
             float cx = 6 * u + col * cw + cw / 2,
-                top = t + (52 + row * 28) * u;
+                top = t + (61 + row * 26) * u;
             p.setColor(0xff111827);
-            r.set(cx - cw / 2 + .8f * u, top, cx + cw / 2 - .8f * u, top + 26 * u);
+            r.set(cx - cw / 2 + .8f * u, top, cx + cw / 2 - .8f * u, top + 24.5f * u);
             c.drawRoundRect(r, 3.5f * u, 3.5f * u, p);
             int[][] sq = Game.cells(type, 0);
             int x0 = 9,
@@ -1705,7 +1735,7 @@ class TowerScreen {
             }
             // centred in the space above the count
             float ox = cx - ((x1 - x0 + 1) * ns) / 2 - x0 * ns,
-                oy = top + (20 * u - (y1 - y0 + 1) * ns) / 2 - y0 * ns;
+                oy = top + (18 * u - (y1 - y0 + 1) * ns) / 2 - y0 * ns;
             int n = 0;
             for (int k = 0; k < 4; k++) {
                 block(c, ox + sq[k][0] * ns, oy + sq[k][1] * ns, ns, GameView.COL[type]);
@@ -1726,19 +1756,11 @@ class TowerScreen {
                 c,
                 n + " / " + Rogue.MAX_PER_SHAPE,
                 cx,
-                top + 22.5f * u,
+                top + 21.5f * u,
                 3.2f * u,
                 n == Rogue.MAX_PER_SHAPE ? 0xfffacc15 : 0xff94a3b8
             );
         }
-        text(
-            c,
-            "Your pieces. Each takes up to " + Rogue.MAX_PER_SHAPE + " upgrades.",
-            w / 2,
-            t + 112 * u,
-            3.2f * u,
-            0xff94a3b8
-        );
     }
 
     void drawMother(Canvas c) {
