@@ -511,7 +511,9 @@ class TowerScreen {
             sellArmed = -1;
             return;
         }
-        for (int i = 0; i < run.charms.size(); i++) if (hit(ownedCards[i], x, y)) {
+        if (shopTab == 0) for (int i = 0; i < run.charms.size(); i++) if (
+            hit(ownedCards[i], x, y)
+        ) {
             if (sellArmed == i) {
                 run.sell(i);
                 sellArmed = -1;
@@ -1614,29 +1616,31 @@ class TowerScreen {
                 can ? 0xfffacc15 : 0xff64748b
             );
         }
-        text(
-            c,
-            "YOUR CHARMS  " + run.charms.size() + " / 5",
-            w / 2,
-            t + 121.5f * u,
-            4 * u,
-            0xff94a3b8
-        );
-        for (int i = 0; i < run.charms.size(); i++) {
-            int id = run.charms.get(i);
-            RectF b = ownedCards[i];
-            p.setColor(sellArmed == i ? 0xff450a0a : 0xff151c2e);
-            c.drawRoundRect(b, 3 * u, 3 * u, p);
+        if (shopTab == 0) {
             text(
                 c,
-                sellArmed == i
-                    ? "Tap again to sell for " + Rogue.PRICE[id] / 2
-                    : Rogue.NAME[id] + "  \u00b7  " + Rogue.DESC[id],
-                b.centerX(),
-                b.centerY() + 1.2f * u,
-                3.05f * u,
-                sellArmed == i ? 0xfff87171 : 0xffe2e8f0
+                "YOUR CHARMS  " + run.charms.size() + " / 5",
+                w / 2,
+                t + 121.5f * u,
+                4 * u,
+                0xff94a3b8
             );
+            for (int i = 0; i < run.charms.size(); i++) {
+                int id = run.charms.get(i);
+                RectF b = ownedCards[i];
+                p.setColor(sellArmed == i ? 0xff450a0a : 0xff151c2e);
+                c.drawRoundRect(b, 3 * u, 3 * u, p);
+                text(
+                    c,
+                    sellArmed == i
+                        ? "Tap again to sell for " + Rogue.PRICE[id] / 2
+                        : Rogue.NAME[id] + "  \u00b7  " + Rogue.DESC[id],
+                    b.centerX(),
+                    b.centerY() + 1.2f * u,
+                    3.05f * u,
+                    sellArmed == i ? 0xfff87171 : 0xffe2e8f0
+                );
+            }
         }
         button(
             c,
@@ -1713,14 +1717,14 @@ class TowerScreen {
     /** Your seven pieces and the upgrades each carries. */
     void drawShopShapes(Canvas c, float w, float t) {
         float cw = (w - 12 * u) / 4,
-            ns = 3.6f * u;
+            ns = 4.2f * u;
         for (int type = 0; type < 7; type++) {
             int row = type / 4,
                 col = type % 4;
             float cx = 6 * u + col * cw + cw / 2,
-                top = t + (61 + row * 26) * u;
+                top = t + (62 + row * 33) * u;
             p.setColor(0xff111827);
-            r.set(cx - cw / 2 + .8f * u, top, cx + cw / 2 - .8f * u, top + 24.5f * u);
+            r.set(cx - cw / 2 + .8f * u, top, cx + cw / 2 - .8f * u, top + 31 * u);
             c.drawRoundRect(r, 3.5f * u, 3.5f * u, p);
             int[][] sq = Game.cells(type, 0);
             int x0 = 9,
@@ -1735,7 +1739,7 @@ class TowerScreen {
             }
             // centred in the space above the count
             float ox = cx - ((x1 - x0 + 1) * ns) / 2 - x0 * ns,
-                oy = top + (18 * u - (y1 - y0 + 1) * ns) / 2 - y0 * ns;
+                oy = top + (24 * u - (y1 - y0 + 1) * ns) / 2 - y0 * ns;
             int n = 0;
             for (int k = 0; k < 4; k++) {
                 block(c, ox + sq[k][0] * ns, oy + sq[k][1] * ns, ns, GameView.COL[type]);
@@ -1756,7 +1760,7 @@ class TowerScreen {
                 c,
                 n + " / " + Rogue.MAX_PER_SHAPE,
                 cx,
-                top + 21.5f * u,
+                top + 28 * u,
                 3.2f * u,
                 n == Rogue.MAX_PER_SHAPE ? 0xfffacc15 : 0xff94a3b8
             );
