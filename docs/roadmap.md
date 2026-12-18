@@ -24,7 +24,7 @@
 - The Referee ([#33](https://github.com/peakears/crescendo-tower/issues/33))
 - Edvard Grieg ([#34](https://github.com/peakears/crescendo-tower/issues/34))
 - Creatures and characters for fights between bosses ([#42](https://github.com/peakears/crescendo-tower/issues/42))
-- Overworld map ([#43](https://github.com/peakears/crescendo-tower/issues/43))
+- Tower map: a side-on tower with a choice of rooms, and hearts so a failed floor costs a heart instead of the run (first version in; see [#43](https://github.com/peakears/crescendo-tower/issues/43) for the full design)
 - A theme song for each boss ([#38](https://github.com/peakears/crescendo-tower/issues/38))
 - Before a boss, design one piece to charge up and save for when you need it ([#39](https://github.com/peakears/crescendo-tower/issues/39))
 - Mods and Tools
@@ -41,6 +41,8 @@
 
 ## Someday
 
+- Tower as a music box: each floor adds a layer to the song and the rooms you pick decide which instruments join in, so the boss music is the song you built
+- A lamp that gets blown out when you clear a floor
 - Endless, Hard and Grieg Mode
 - Unlockable starting bags
 - More seasonal themes
