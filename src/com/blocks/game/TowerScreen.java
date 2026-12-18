@@ -38,7 +38,9 @@ class TowerScreen {
         new RectF(),
     };
     final RectF[] roomBtns = { new RectF(), new RectF() };
-    final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
+    final RectF[] offerCards = { new RectF(), new RectF(), new RectF(), new RectF() };
+    /** The floor whose shop has already paid out, so coming back from buying doesn't pay twice. */
+    int paidFloor = -1;
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     Rogue run;
     /** The run as it was before the last placement. */
@@ -142,6 +144,7 @@ class TowerScreen {
         savedAs = fingerprint();
         // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
         run.settle();
+        if (run.phase == Rogue.SHOP || run.buying) paidFloor = run.floor;
         paused = !mother && run.phase != Rogue.LOST;
         run.brace();
     }
@@ -229,13 +232,13 @@ class TowerScreen {
             (16 + i * 11.5f) * u,
             top + 47 * u
         );
-        for (int i = 0; i < 3; i++) {
-            float y = top + (38 + i * 25) * u;
-            offerCards[i].set(6 * u, y, w - 6 * u, y + 22 * u);
+        for (int i = 0; i < 4; i++) {
+            float y = top + (39 + i * 19.5f) * u;
+            offerCards[i].set(6 * u, y, w - 6 * u, y + 18 * u);
         }
         for (int i = 0; i < 5; i++) {
-            float y = top + (121 + i * 9.5f) * u;
-            ownedCards[i].set(6 * u, y, w - 6 * u, y + 8.5f * u);
+            float y = top + (124 + i * 8.7f) * u;
+            ownedCards[i].set(6 * u, y, w - 6 * u, y + 7.7f * u);
         }
         rerollBtn.set(6 * u, top + h - 16 * u, w * .42f, top + h - 2 * u);
         nextBtn.set(w * .45f, top + h - 16 * u, w - 6 * u, top + h - 2 * u);
@@ -425,7 +428,8 @@ class TowerScreen {
             return;
         }
         if (hit(rerollBtn, x, y)) {
-            run.pickChosen = -1;
+            if (run.buying) run.cancelBuy();
+            else run.pickChosen = -1;
             return;
         }
         for (int s = 0; s < 7; s++) if (hit(shapeBtns[s], x, y) && run.upgrade(s)) {
@@ -454,6 +458,11 @@ class TowerScreen {
     }
 
     void shopTap(float x, float y) {
+        if (hit(offerCards[3], x, y)) {
+            if (run.buyUpgrade()) fx.sound(Feedback.ROTATE);
+            sellArmed = -1;
+            return;
+        }
         for (int i = 0; i < run.offers.size(); i++) if (hit(offerCards[i], x, y)) {
             if (run.buy(i)) {
                 fx.sound(Feedback.CLEAR);
@@ -621,7 +630,11 @@ class TowerScreen {
                             : "lost"
                 )
                 .apply();
-            if (run.phase == Rogue.SHOP) v.earn(Gold.PER_FLOOR);
+            if (run.phase == Rogue.SHOP && paidFloor != run.floor) {
+                paidFloor = run.floor;
+                v.earn(Gold.PER_FLOOR);
+                if (run.piecesLeft == 0) v.bumpStat(Achievements.LAST_PIECE_WINS);
+            }
             if (run.phase == Rogue.WON) {
                 v.earnNotes(Notes.LANDLORD);
                 v.earn(Gold.LANDLORD);
@@ -630,11 +643,10 @@ class TowerScreen {
             if (run.phase == Rogue.LOST && run.floor == 0) v.bumpStat(
                 Achievements.FLOOR_ONE_DEATHS
             );
-            if (run.phase == Rogue.SHOP && run.piecesLeft == 0) v.bumpStat(
-                Achievements.LAST_PIECE_WINS
-            );
+
             // the shop that follows an upgrade pick shouldn't wait on the board again
-            phaseMs = from == Rogue.PICK ? 2000 : 0;
+            phaseMs =
+                from == Rogue.PICK || (from == Rogue.SHOP && run.phase == Rogue.PICK) ? 2000 : 0;
             ptr = -1;
             if (run.phase == Rogue.LOST || run.phase == Rogue.RETRY) fx.sound(Feedback.OVER);
             if (run.phase == Rogue.WON) fx.sound(Feedback.FANFARE);
@@ -1369,12 +1381,19 @@ class TowerScreen {
                     11 * u,
                     0xffffffff
                 );
-                text(c, Rogue.UP_NAME[id], b.centerX() + 8 * u, b.top + 10 * u, 6 * u, 0xffffffff);
+                text(
+                    c,
+                    Rogue.UP_NAME[id],
+                    b.centerX() + 8 * u,
+                    b.top + 8.5f * u,
+                    6 * u,
+                    0xffffffff
+                );
                 text(
                     c,
                     Rogue.UP_DESC[id],
                     b.centerX() + 8 * u,
-                    b.top + 17 * u,
+                    b.top + 14.5f * u,
                     3.3f * u,
                     0xff94a3b8
                 );
@@ -1398,7 +1417,16 @@ class TowerScreen {
             6.4f * u,
             0xfffacc15
         );
-        text(c, Rogue.UP_DESC[id], w / 2, t + 33 * u, 3.6f * u, 0xff94a3b8);
+        text(
+            c,
+            run.buying
+                ? Rogue.UP_DESC[id] + " \u00b7 " + Rogue.UP_PRICE + " coins"
+                : Rogue.UP_DESC[id],
+            w / 2,
+            t + 33 * u,
+            3.6f * u,
+            0xff94a3b8
+        );
         text(
             c,
             "Which shape? A random square of it gets the upgrade.",
@@ -1473,17 +1501,56 @@ class TowerScreen {
                 c,
                 Rogue.NAME[id],
                 b.centerX(),
-                b.top + 9 * u,
-                5.6f * u,
+                b.top + 7.5f * u,
+                5.2f * u,
                 can ? 0xffffffff : 0xff64748b
             );
-            text(c, Rogue.DESC[id], b.centerX(), b.top + 15 * u, 3.3f * u, 0xff94a3b8);
+            text(c, Rogue.DESC[id], b.centerX(), b.top + 12.2f * u, 3.2f * u, 0xff94a3b8);
             text(
                 c,
                 Rogue.PRICE[id] + " coins",
                 b.centerX(),
-                b.top + 20 * u,
-                3.3f * u,
+                b.top + 16.2f * u,
+                3.2f * u,
+                can ? 0xfffacc15 : 0xff64748b
+            );
+        }
+        if (run.shopUpgrade >= 0) {
+            int id = run.shopUpgrade;
+            RectF b = offerCards[3];
+            boolean can = run.coins >= Rogue.UP_PRICE;
+            p.setColor(can ? 0xff1c2d4a : 0xff151c2e);
+            c.drawRoundRect(b, 5 * u, 5 * u, p);
+            text(
+                c,
+                Rogue.UP_ICON[id],
+                b.left + 12 * u,
+                b.centerY() + 3.5f * u,
+                8 * u,
+                can ? 0xffffffff : 0x66ffffff
+            );
+            text(
+                c,
+                "UPGRADE \u00b7 " + Rogue.UP_NAME[id],
+                b.centerX() + 6 * u,
+                b.top + 7.5f * u,
+                5.2f * u,
+                can ? 0xffffffff : 0xff64748b
+            );
+            text(
+                c,
+                Rogue.UP_DESC[id],
+                b.centerX() + 6 * u,
+                b.top + 12.2f * u,
+                3.2f * u,
+                0xff94a3b8
+            );
+            text(
+                c,
+                Rogue.UP_PRICE + " coins",
+                b.centerX() + 6 * u,
+                b.top + 16.2f * u,
+                3.2f * u,
                 can ? 0xfffacc15 : 0xff64748b
             );
         }
@@ -1491,7 +1558,7 @@ class TowerScreen {
             c,
             "YOUR CHARMS  " + run.charms.size() + " / 5",
             w / 2,
-            t + 118 * u,
+            t + 121.5f * u,
             4 * u,
             0xff94a3b8
         );

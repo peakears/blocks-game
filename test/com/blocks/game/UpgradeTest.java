@@ -205,4 +205,92 @@ public class UpgradeTest {
         assertArrayEquals(r.pickOffers, back.pickOffers);
         assertTrue(back.upgrade(0));
     }
+
+    Rogue shop() {
+        Rogue r = new Rogue(new Rng(5));
+        r.winFloor();
+        r.pick(0);
+        r.upgrade(0);
+        r.coins = 20;
+        return r;
+    }
+
+    @Test
+    public void theShopSellsOneUpgrade() {
+        Rogue r = shop();
+        assertEquals(Rogue.SHOP, r.phase);
+        assertTrue(r.shopUpgrade >= 0);
+    }
+
+    @Test
+    public void youPayWhenYouPickTheShape() {
+        Rogue r = shop();
+        int id = r.shopUpgrade;
+        assertTrue(r.buyUpgrade());
+        assertEquals(Rogue.PICK, r.phase);
+        assertEquals(20, r.coins);
+        assertTrue(r.upgrade(6));
+        assertEquals(Rogue.SHOP, r.phase);
+        assertEquals(20 - Rogue.UP_PRICE, r.coins);
+        int n = 0;
+        for (int v : r.g.upgrades[6]) if (v == id + 1) n++;
+        assertEquals(1, n);
+        assertEquals(-1, r.shopUpgrade);
+    }
+
+    @Test
+    public void backingOutCostsNothing() {
+        Rogue r = shop();
+        int id = r.shopUpgrade;
+        r.buyUpgrade();
+        r.cancelBuy();
+        assertEquals(Rogue.SHOP, r.phase);
+        assertEquals(20, r.coins);
+        assertEquals(id, r.shopUpgrade);
+    }
+
+    @Test
+    public void youCantBuyWithoutTheCoins() {
+        Rogue r = shop();
+        r.coins = Rogue.UP_PRICE - 1;
+        assertFalse(r.buyUpgrade());
+        assertEquals(Rogue.SHOP, r.phase);
+    }
+
+    @Test
+    public void rerollingDoesNotBringABoughtUpgradeBack() {
+        Rogue r = shop();
+        r.buyUpgrade();
+        r.upgrade(6);
+        r.coins = 50;
+        r.reroll();
+        assertEquals(-1, r.shopUpgrade);
+        assertFalse(r.buyUpgrade());
+    }
+
+    @Test
+    public void aNewShopSellsAnotherUpgrade() {
+        Rogue r = shop();
+        r.buyUpgrade();
+        r.upgrade(6);
+        r.next();
+        r.choose(r.rooms[1][0] == Rogue.FIGHT ? 0 : 1);
+        r.winFloor();
+        assertTrue(r.shopUpgrade >= 0);
+    }
+
+    @Test
+    public void aPurchaseInProgressSurvivesASave() {
+        Rogue r = shop();
+        r.buyUpgrade();
+        Rogue back = (Rogue) Save.decode(
+            new Save(r, false, false, false).encode(),
+            Rogue.class
+        ).run;
+        assertTrue(back.buying);
+        assertEquals(Rogue.PICK, back.phase);
+        back.cancelBuy();
+        assertEquals(r.shopUpgrade, back.shopUpgrade);
+        assertEquals(20, back.coins);
+    }
 }

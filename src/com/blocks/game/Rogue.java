@@ -185,6 +185,10 @@ public class Rogue {
     /** The two upgrades on offer, and which one the player has picked so far (-1: none). */
     public final int[] pickOffers = new int[2];
     public int pickChosen = -1;
+    /** The upgrade for sale this shop visit (-1: none, or already bought), and whether a purchase is mid-way. */
+    public int shopUpgrade = -1;
+    public boolean buying;
+    public static final int UP_PRICE = 8;
     /** Arriving at the Landlord with 2 or more hearts forgives the first strike. */
     public boolean cushion;
 
@@ -342,6 +346,8 @@ public class Rogue {
         for (int id : pickOffers) po.add(UP_ID[id]);
         tw.put("pickOffers", po);
         tw.put("pickChosen", pickChosen);
+        tw.put("shopUpgrade", shopUpgrade < 0 ? "none" : UP_ID[shopUpgrade]);
+        tw.put("buying", buying);
         m.put("tower", tw);
         m.put("charms", names(CHARM_ID, charms));
         m.put("offers", names(CHARM_ID, offers));
@@ -410,6 +416,8 @@ public class Rogue {
             i < po.size() ? Math.max(0, Arrays.asList(UP_ID).indexOf(po.get(i))) : i;
         r.pickChosen = Save.Read.num(tw, "pickChosen", -1);
         if (r.pickChosen < -1 || r.pickChosen > 1) r.pickChosen = -1;
+        r.shopUpgrade = Arrays.asList(UP_ID).indexOf(Save.Read.str(tw, "shopUpgrade", "none"));
+        r.buying = Save.Read.bool(tw, "buying", false) && r.phase == PICK && r.pickChosen >= 0;
         if (
             r.phase == MAP &&
             (r.floor < 1 ||
@@ -691,6 +699,7 @@ public class Rogue {
         payout = (PAYOUT + piecesLeft / 3) * (roomKind == HARD ? 2 : 1);
         coins += payout + interest;
         reroll = START_REROLL;
+        shopUpgrade = 0;
         stock();
         // the first floor and every tough fight always give one; a normal fight sometimes does
         if (floor == 0 || roomKind == HARD || rng.nextFloat() < EXTRA_UPGRADE_CHANCE) {
@@ -710,6 +719,26 @@ public class Rogue {
         return true;
     }
 
+    /** Starts buying the shop's upgrade: on to choosing a shape, and nothing is paid until then. */
+    public boolean buyUpgrade() {
+        if (phase != SHOP || shopUpgrade < 0 || coins < UP_PRICE) return false;
+        boolean room = false;
+        for (int s = 0; s < 7; s++) room |= canUpgrade(s);
+        if (!room) return false;
+        buying = true;
+        pickOffers[0] = pickOffers[1] = shopUpgrade;
+        pickChosen = 0;
+        phase = PICK;
+        return true;
+    }
+
+    public void cancelBuy() {
+        if (phase != PICK || !buying) return;
+        buying = false;
+        pickChosen = -1;
+        phase = SHOP;
+    }
+
     /** Can this shape take another upgrade? */
     public boolean canUpgrade(int shape) {
         int n = 0;
@@ -725,6 +754,11 @@ public class Rogue {
         ArrayList<Integer> free = new ArrayList<Integer>();
         for (int i = 0; i < 4; i++) if (g.upgrades[shape][i] == 0) free.add(i);
         g.upgrades[shape][free.get(rng.nextInt(free.size()))] = pickOffers[pickChosen] + 1;
+        if (buying) {
+            coins -= UP_PRICE;
+            shopUpgrade = -1;
+            buying = false;
+        }
         pickChosen = -1;
         phase = SHOP;
         return true;
@@ -736,6 +770,8 @@ public class Rogue {
         for (int i = 0; i < NAME.length; i++) if (!has(i)) pool.add(i);
         Collections.shuffle(pool, rng);
         for (int i = 0; i < Math.min(3, pool.size()); i++) offers.add(pool.get(i));
+        // one upgrade a visit: rerolling changes which, but can't bring a bought one back
+        if (shopUpgrade >= 0) shopUpgrade = rng.nextInt(UP_ID.length);
     }
 
     public boolean buy(int slot) {
