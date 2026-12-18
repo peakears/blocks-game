@@ -25,6 +25,7 @@
 - Edvard Grieg ([#34](https://github.com/peakears/crescendo-tower/issues/34))
 - Creatures and characters for fights between bosses ([#42](https://github.com/peakears/crescendo-tower/issues/42))
 - Piece upgrades: Bomb, Freeze, Gold and Mult squares on your shapes, earned after floors and for sale in the shop (first version in; see [#44](https://github.com/peakears/crescendo-tower/issues/44))
+- Landlord charms: four charms (Rent Control, Lease Loophole, Noise Complaint, Master Key) sold only in the shop before the Landlord (see [#44](https://github.com/peakears/crescendo-tower/issues/44))
 - Tower map: a side-on tower with a choice of rooms, and hearts so a failed floor costs a heart instead of the run (first version in; see [#43](https://github.com/peakears/crescendo-tower/issues/43) for the full design)
 - A theme song for each boss ([#38](https://github.com/peakears/crescendo-tower/issues/38))
 - Before a boss, design one piece to charge up and save for when you need it ([#39](https://github.com/peakears/crescendo-tower/issues/39))

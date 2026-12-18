@@ -49,7 +49,7 @@ class TowerScreen {
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, gift, abandonArmed;
     float shake, shownScore;
-    final long[] flashMs = new long[8];
+    final long[] flashMs = new long[Rogue.NAME.length];
     final Random rng = new Random();
     int tip = -1;
     long tipMs;
@@ -1495,7 +1495,7 @@ class TowerScreen {
             int id = run.offers.get(i);
             RectF b = offerCards[i];
             boolean can = run.coins >= Rogue.PRICE[id] && run.charms.size() < Rogue.SLOTS;
-            p.setColor(can ? 0xff1e1b4b : 0xff151c2e);
+            p.setColor(can ? (Rogue.landlordCharm(id) ? 0xff3b0d14 : 0xff1e1b4b) : 0xff151c2e);
             c.drawRoundRect(b, 5 * u, 5 * u, p);
             text(
                 c,
@@ -1508,7 +1508,7 @@ class TowerScreen {
             text(c, Rogue.DESC[id], b.centerX(), b.top + 12.2f * u, 3.2f * u, 0xff94a3b8);
             text(
                 c,
-                Rogue.PRICE[id] + " coins",
+                Rogue.PRICE[id] + " coins" + (Rogue.landlordCharm(id) ? "  \u00b7  LANDLORD" : ""),
                 b.centerX(),
                 b.top + 16.2f * u,
                 3.2f * u,
