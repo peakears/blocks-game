@@ -49,6 +49,8 @@ class TowerScreen {
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, gift, abandonArmed;
     float shake, shownScore;
+    static final long BONUS_MS = 1300;
+    long bonusMs;
     final long[] flashMs = new long[Rogue.NAME.length];
     final Random rng = new Random();
     int tip = -1;
@@ -334,7 +336,11 @@ class TowerScreen {
             return;
         }
         if (intro) {
-            if (phaseMs > 700 && hit(mainBtn, x, y)) intro = false;
+            if (phaseMs > 700 && hit(mainBtn, x, y)) {
+                intro = false;
+                bonusMs = run.cushion ? BONUS_MS : 0;
+                if (run.cushion) fx.vibrate(40);
+            }
             return;
         }
         if (run.phase == Rogue.MAP) {
@@ -559,6 +565,7 @@ class TowerScreen {
             saveNow();
         }
         if (armedSlot >= 0 && (armedMs -= ms) <= 0) armedSlot = -1;
+        if (!paused && bonusMs > 0) bonusMs = Math.max(0, bonusMs - ms);
         if (!paused) for (int i = 0; i < flashMs.length; i++) flashMs[i] = Math.max(
             0,
             flashMs[i] - ms
@@ -567,12 +574,11 @@ class TowerScreen {
         if (playing()) run.tick(ms);
         if (run.news != 0) {
             if ((run.news & Rogue.SURVIVED) != 0) announce("YOU SURVIVED", 0xff4ade80);
-            else if ((run.news & Rogue.FORGIVEN) != 0) {
-                announce("HEART SAVED YOU", 0xfff43f5e);
-                shake = .6f;
-                fx.vibrate(80);
-            } else if ((run.news & Rogue.STRIKE) != 0) {
-                announce(run.strikes >= Rogue.STRIKES ? "" : "STRIKE " + run.strikes, 0xfff87171);
+            else if ((run.news & Rogue.STRIKE) != 0) {
+                announce(
+                    run.strikes >= run.maxStrikes() ? "" : "STRIKE " + run.strikes,
+                    0xfff87171
+                );
                 shake = 1;
                 fx.vibrate(200);
             } else announce("RENT BLOCKED", 0xfffacc15);
@@ -847,13 +853,20 @@ class TowerScreen {
             text(c, "or you get junk rows and a strike.", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
             if (run.cushion) text(
                 c,
-                "\u2665 Your heart forgives the first one.",
+                "\u2665 Your spare heart gives you a 4th strike.",
                 w / 2,
                 y - 26 * u,
                 3.8f * u,
                 0xfff43f5e
             );
-            text(c, "Three strikes and time unfreezes.", w / 2, y - 7 * u, 4 * u, 0xfff87171);
+            text(
+                c,
+                (run.cushion ? "Four" : "Three") + " strikes and time unfreezes.",
+                w / 2,
+                y - 7 * u,
+                4 * u,
+                0xfff87171
+            );
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
         if (run.phase == Rogue.RETRY && !paused) drawRetry(c);
@@ -1001,15 +1014,23 @@ class TowerScreen {
                 );
             }
             // strikes, on the right of the charm row (hearts take their place on puzzle floors)
-            if (run.cushion) text(c, "\u2665", w - 25.5f * u, t + 45 * u, 5.4f * u, 0xfff43f5e);
-            for (int i = 0; i < Rogue.STRIKES; i++) text(
-                c,
-                "✕",
-                w - (19 - i * 6.5f) * u,
-                t + 45 * u,
-                5.4f * u,
-                i < run.strikes ? 0xffef4444 : 0xff3f2a33
-            );
+            int slots = run.maxStrikes();
+            for (int i = 0; i < slots; i++) {
+                boolean bonus = i == Rogue.STRIKES;
+                float x = w - (25.5f - i * 6.5f) * u,
+                    size = 5.4f * u;
+                int color = i < run.strikes ? 0xffef4444 : bonus ? 0xfff43f5e : 0xff3f2a33;
+                if (bonus && bonusMs > 0) {
+                    // the heart's strike drops in: grows past full size, settles, with a ring
+                    float k = 1 - bonusMs / (float) BONUS_MS,
+                        s = k < .45f ? (k / .45f) * 1.7f : 1.7f - ((k - .45f) / .55f) * .7f;
+                    size *= s;
+                    int a = (int) (200 * (1 - k));
+                    p.setColor((a << 24) | 0xf43f5e);
+                    c.drawCircle(x, t + 43.2f * u, 3 * u + 9 * u * k, p);
+                }
+                text(c, bonus && i >= run.strikes ? "\u2665" : "✕", x, t + 45 * u, size, color);
+            }
         } else {
             text(
                 c,

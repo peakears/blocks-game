@@ -37,8 +37,7 @@ public class Rogue {
         FRENZY = 2;
     public static final int PAID = 1,
         STRIKE = 2,
-        SURVIVED = 4,
-        FORGIVEN = 8;
+        SURVIVED = 4;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
         START_REROLL = 2,
@@ -872,18 +871,18 @@ public class Rogue {
         rentPaid = 0;
         rentIn = rentPieces();
         if (phase != PLAY) return;
-        if (cushion) {
-            cushion = false;
-            news |= FORGIVEN;
-            return;
-        }
         news |= STRIKE;
-        if (++strikes >= STRIKES) {
+        if (++strikes >= maxStrikes()) {
             mode = NOTICE;
             noticeMs = NOTICE_MS;
             frenzyMs = FRENZY_MS;
             junkMs = FRENZY_JUNK_MS;
         }
+    }
+
+    /** Strikes before time unfreezes: a spare heart buys a fourth. */
+    public int maxStrikes() {
+        return STRIKES + (cushion ? 1 : 0);
     }
 
     /** Gives the player a countdown before real time starts again, e.g. after a pause. */

@@ -941,26 +941,33 @@ public class RogueTest {
     }
 
     @Test
-    public void twoHeartsForgiveTheFirstStrike() {
+    public void twoHeartsBuyAFourthStrike() {
         r = landlordWith(2);
         assertTrue(r.cushion);
+        assertEquals(4, r.maxStrikes());
+        for (int i = 0; i < 3; i++) {
+            r.rentIn = 1;
+            r.bossTurn(0);
+            assertEquals(i + 1, r.strikes);
+            assertEquals(Rogue.TURNS, r.mode);
+        }
+
         r.rentIn = 1;
         r.bossTurn(0);
-        assertEquals(0, r.strikes);
-        assertFalse(r.cushion);
-        assertTrue((r.news & Rogue.FORGIVEN) != 0);
-        r.rentIn = 1;
-        r.bossTurn(0);
-        assertEquals(1, r.strikes);
+        assertEquals(4, r.strikes);
+        assertEquals(Rogue.NOTICE, r.mode);
     }
 
     @Test
-    public void oneHeartForgivesNothing() {
+    public void oneHeartGetsNoExtraStrike() {
         r = landlordWith(1);
         assertFalse(r.cushion);
-        r.rentIn = 1;
-        r.bossTurn(0);
-        assertEquals(1, r.strikes);
+        assertEquals(3, r.maxStrikes());
+        for (int i = 0; i < 3; i++) {
+            r.rentIn = 1;
+            r.bossTurn(0);
+        }
+        assertEquals(Rogue.NOTICE, r.mode);
     }
 
     /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */
