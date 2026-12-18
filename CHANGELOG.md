@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/peakears/crescendo-tower/compare/v0.5.0...v0.6.0) (2026-12-18)
+
+
+### Features
+
+* Landlord charms (shop before the boss) ([#64](https://github.com/peakears/crescendo-tower/issues/64)) ([a52735b](https://github.com/peakears/crescendo-tower/commit/a52735b41a9133368b22bea43a86364620f27cf7))
+* piece upgrades ([#62](https://github.com/peakears/crescendo-tower/issues/62)) ([0bd5a2f](https://github.com/peakears/crescendo-tower/commit/0bd5a2fa4d1e30cbe750659ea69618b6f97e56aa))
+* tower map with a choice of rooms, and hearts ([#61](https://github.com/peakears/crescendo-tower/issues/61)) ([0054e87](https://github.com/peakears/crescendo-tower/commit/0054e871a27a6104f9ebdc7fd3eca300f81b52b4))
+
 ## [0.5.0](https://github.com/peakears/crescendo-tower/compare/v0.4.0...v0.5.0) (2026-12-17)
 
 
