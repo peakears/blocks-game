@@ -259,16 +259,27 @@ public class Game {
         triggered.clear();
         bag.clear();
         ahead.clear();
+        drawn = 0;
+        lastDrawn = -1;
         next = draw();
         spawn();
     }
 
+    /** Every Nth piece drawn is a copy of the one before (0 = never). */
+    int repeatEvery;
+
+    private int drawn,
+        lastDrawn = -1;
+
     private int draw() {
+        drawn++;
+        if (repeatEvery > 0 && drawn % repeatEvery == 0 && lastDrawn >= 0) return lastDrawn;
         if (bag.isEmpty()) {
             for (int i = 0; i < 7; i++) bag.add(i);
             Collections.shuffle(bag, rng);
         }
-        return bag.remove(bag.size() - 1);
+        lastDrawn = bag.remove(bag.size() - 1);
+        return lastDrawn;
     }
 
     void spawn() {

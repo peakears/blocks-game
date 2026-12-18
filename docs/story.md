@@ -92,7 +92,7 @@ Don't explain the connection before the credits.
 
 ## The floors between bosses
 
-Draft. Three floors before each boss, and each floor is one character. Pick one option per floor, or mix and match. These are people and creatures who live in the tower, not villains: most of them just want to be left alone, and none of them can leave. The Peer Gynt characters are in the public domain.
+Three floors before each boss, and each floor is one character. Pick one option per floor, or mix and match. These are people and creatures who live in the tower, not villains: most of them just want to be left alone, and none of them can leave. The Peer Gynt characters are in the public domain.
 
 Each fight gets two lines: one when you arrive, one when you win. A tough fight room is the same character in a worse mood. Rest rooms and mystery rooms are for later.
 
@@ -108,12 +108,11 @@ Peer's mother Åse, from the play, is not a character here. Grieg's mother is th
 
 ### Floor 2: the failed climbers
 
-| Option             | Who they are                                                        | On arrival                                | When beaten                                |
-| ------------------ | ------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------ |
-| The Hiker          | Arrived with a good map and one sandwich. Has the same sandwich.    | "Which way is up? I had it a minute ago." | "Thanks. I'll just sit here and think."    |
-| The Bard           | Thought he could out-play the song and has been retuning ever since | "I'll show you how music is done."        | "It was a bit flat. The tower, I mean."    |
-| Sir Resting        | A knight who insists he is "just resting"                           | "I'm not stuck. I'm resting."             | "...do you know any way out?"              |
-| The Button Moulder | From the play: melts down people who left no mark and makes buttons | "Is that a button? Hold still."           | "You're not ready for the ladle. Not yet." |
+| Option             | Who they are                                                        | On arrival                         | When beaten                                |
+| ------------------ | ------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------ |
+| The Bard           | Thought he could out-play the song and has been retuning ever since | "I'll show you how music is done." | "It was a bit flat. The tower, I mean."    |
+| Sir Resting        | A knight who insists he is "just resting"                           | "I'm not stuck. I'm resting."      | "...do you know any way out?"              |
+| The Button Moulder | From the play: melts down people who left no mark and makes buttons | "Is that a button? Hold still."    | "You're not ready for the ladle. Not yet." |
 
 ### Floor 3: the tower dwellers, just before the Landlord
 
@@ -122,5 +121,21 @@ Peer's mother Åse, from the play, is not a character here. Grieg's mother is th
 | Mrs. Webb      | A spider who has been "just finishing" the same web for 40 years          | "Mind the web. It's load-bearing."                    | "Fine. Take it. It was ugly anyway."  |
 | The Mimic      | A creature that pretends to be a stairwell                                | "Stairs this way! Come on up!"                        | "...it was a nice stairwell, though." |
 | The Polite Rat | A tenant, three months behind on rent, trying very hard not to be noticed | "Excuse me. Are you with the Landlord? I'm not here." | "If he asks, I moved out. In 1923."   |
+
+### What each one does
+
+Each character has one small twist on their floor. On a tough fight the same twist is harder.
+
+| Character          | Twist                                                   | Tough fight                  |
+| ------------------ | ------------------------------------------------------- | ---------------------------- |
+| The Boyg           | Fog: your NEXT pieces are hidden                        | Landing preview hidden too   |
+| Troll guard        | A 3-square stone pillar stands in the middle            | The pillar is 5 squares tall |
+| The Hummer         | Every third piece repeats the one before                | Every other piece repeats    |
+| The Bard           | Single-line clears score half                           | Singles score a quarter      |
+| Sir Resting        | Armour: your first 3 clears score half                  | The first 5 clears           |
+| The Button Moulder | Every 6th piece, one of your squares turns to junk      | Every 4th piece              |
+| Mrs. Webb          | The bottom two rows start webbed up (junk)              | Three rows                   |
+| The Mimic          | Once, your NEXT preview shows the wrong piece           | Twice                        |
+| The Polite Rat     | Every 6th piece, he nibbles a coin (never the last one) | Every 4th piece              |
 
 The Polite Rat leads straight into the Landlord's floor, so it's the best fit for floor 3. The Boyg fits floor 1 for the same reason in reverse: the first creature you meet should be the weirdest.

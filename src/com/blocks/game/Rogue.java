@@ -38,7 +38,9 @@ public class Rogue {
     public static final int PAID = 1,
         STRIKE = 2,
         SURVIVED = 4,
-        BROOM = 8;
+        BROOM = 8,
+        NIBBLED = 16,
+        BUTTONED = 32;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
     static final int SLOTS = 5,
         START_REROLL = 2,
@@ -388,6 +390,9 @@ public class Rogue {
         m.put("coins", coins);
         Map<String, Object> tw = new LinkedHashMap<String, Object>();
         tw.put("hearts", hearts);
+        tw.put("castSeed", castSeed);
+        tw.put("armour", armour);
+        tw.put("folkTick", folkTick);
         List<Object> rs = new ArrayList<Object>();
         for (int[] row : rooms) {
             List<Integer> pair = new ArrayList<Integer>();
@@ -460,6 +465,9 @@ public class Rogue {
         r.coins = Save.Read.num(m, "coins", 0);
         Map<String, Object> tw = section(m, "tower");
         r.hearts = Math.max(1, Math.min(MAX_HEARTS, Save.Read.num(tw, "hearts", MAX_HEARTS)));
+        r.castSeed = Save.Read.big(tw, "castSeed", 0);
+        r.armour = Math.max(0, Save.Read.num(tw, "armour", 0));
+        r.folkTick = Math.max(0, Save.Read.num(tw, "folkTick", 0));
         List<?> rs = Save.Read.list(tw, "rooms");
         for (int i = 0; i < rs.size() && i < r.rooms.length; i++) for (int s = 0; s < 2; s++) {
             int kind = ((Number) ((List<?>) rs.get(i)).get(s)).intValue();
@@ -470,6 +478,7 @@ public class Rogue {
             (Number) tk.get(i)
         ).intValue();
         r.roomKind = Save.Read.num(tw, "roomKind", FIGHT) == HARD ? HARD : FIGHT;
+        r.g.repeatEvery = r.folk() == Folk.HUMMER ? (r.tough() ? 2 : 3) : 0;
         r.note = Save.Read.str(tw, "note", "");
         List<?> po = Save.Read.list(tw, "pickOffers");
         for (int i = 0; i < 2; i++) r.pickOffers[i] =
@@ -601,6 +610,37 @@ public class Rogue {
         return "Best: floor " + (floor + 1) + ", " + score + " / " + target();
     }
 
+    /** Seeds who is on each floor. Zero means no characters, which is what old saves get. */
+    public long castSeed;
+    /** Clears left that Sir Resting's armour halves. */
+    public int armour;
+    /** Pieces placed on this floor, for the characters that act every few pieces. */
+    public int folkTick;
+
+    /** The character on this floor, or -1. */
+    public int folk() {
+        return boss() ? -1 : Folk.at(castSeed, floor);
+    }
+
+    boolean tough() {
+        return roomKind == HARD;
+    }
+
+    /** The Boyg hides what is coming. */
+    public boolean fog() {
+        return folk() == Folk.BOYG && phase == PLAY;
+    }
+
+    /** On a tough fight the Boyg hides where a piece will land too. */
+    public boolean hideLanding() {
+        return fog() && tough();
+    }
+
+    /** The Mimic shows the wrong NEXT piece once (twice on a tough fight). */
+    public boolean liar() {
+        return folk() == Folk.MIMIC && (g.pieces == 6 || (tough() && g.pieces == 12));
+    }
+
     void startFloor() {
         phase = PLAY;
         undoUsed = false;
@@ -616,8 +656,55 @@ public class Rogue {
         rentIn = rentPieces();
         g.minLevel = 0;
         g.look = boss() ? 0 : 2;
+        int f = folk();
+        g.repeatEvery = f == Folk.HUMMER ? (tough() ? 2 : 3) : 0;
         g.reset();
         g.events = 0;
+        folkTick = 0;
+        armour = f == Folk.KNIGHT ? (tough() ? 5 : 3) : 0;
+        if (f == Folk.TROLL) {
+            int col = 4 + rng.nextInt(2);
+            for (int i = 0; i < (tough() ? 5 : 3); i++) g.board[Game.H - 1 - i][col] = GARBAGE;
+        }
+        if (f == Folk.WEBB) for (int i = 0; i < (tough() ? 3 : 2); i++) {
+            int[] row = new int[Game.W];
+            Arrays.fill(row, GARBAGE);
+            row[rng.nextInt(Game.W)] = 0;
+            g.board[Game.H - 1 - i] = row;
+        }
+    }
+
+    /** What a clear scores once the character on this floor has had their say. */
+    int folkPoints(int lines, int points) {
+        int f = folk();
+        if (f == Folk.BARD && lines == 1) return points / (tough() ? 4 : 2);
+        if (f == Folk.KNIGHT && armour > 0) {
+            armour--;
+            return points / 2;
+        }
+        return points;
+    }
+
+    /** Characters that act every few pieces. */
+    void folkTurn() {
+        int f = folk();
+        folkTick++;
+        int every = tough() ? 4 : 6;
+        if (folkTick % every != 0) return;
+        if (f == Folk.RAT && coins > 1) {
+            coins--;
+            news |= NIBBLED;
+        } else if (f == Folk.MOULDER) {
+            ArrayList<int[]> squares = new ArrayList<int[]>();
+            for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) {
+                int v = g.board[y][x];
+                if (v != 0 && v != GARBAGE) squares.add(new int[] { x, y });
+            }
+            if (squares.isEmpty()) return;
+            int[] q = squares.get(rng.nextInt(squares.size()));
+            g.board[q[1]][q[0]] = GARBAGE;
+            news |= BUTTONED;
+        }
     }
 
     int rentPieces() {
@@ -724,6 +811,7 @@ public class Rogue {
             }
             if (boss() && junk > 0) junkCleared(junk);
             lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
+            if (!boss()) lastPoints = folkPoints(n, lastPoints);
             lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
             coins += UP_COINS * g.goldCleared;
             if (boss()) stun += UP_FREE * g.freezeCleared;
@@ -754,6 +842,7 @@ public class Rogue {
             else if (mode == TURNS) bossTurn((g.events & Game.CLEAR) != 0 ? g.clearedCount : 0);
             return;
         }
+        folkTurn();
         piecesLeft--;
         if (score >= target()) winFloor();
         else if (g.over) lose("You topped out");

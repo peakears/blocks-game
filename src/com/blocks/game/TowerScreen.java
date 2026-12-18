@@ -66,6 +66,9 @@ class TowerScreen {
     final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
     boolean paused, intro, gift, abandonArmed;
     float shake, shownScore;
+    String speechName = "",
+        speechLine = "";
+    long speechMs;
     static final long BONUS_MS = 1300;
     long bonusMs;
     final long[] flashMs = new long[Rogue.NAME.length];
@@ -188,6 +191,8 @@ class TowerScreen {
 
     void restart() {
         run = new Rogue(new Rng(new Random().nextLong()));
+        run.castSeed = new Random().nextLong() | 1L;
+        run.startFloor();
         paidFloor = -1;
         undoSnap = null;
         paused = intro = gift = abandonArmed = false;
@@ -358,7 +363,11 @@ class TowerScreen {
             return;
         }
         if (gift) {
-            if (phaseMs > 500 && hit(mainBtn, x, y)) gift = false;
+            if (phaseMs > 500 && hit(mainBtn, x, y)) {
+                gift = false;
+                intro = run.folk() >= 0;
+                phaseMs = 0;
+            }
             return;
         }
         if (intro) {
@@ -475,7 +484,7 @@ class TowerScreen {
         if (run.note.length() > 0) {
             if (hit(nextBtn, x, y)) {
                 run.proceed();
-                intro = run.boss();
+                intro = run.boss() || run.folk() >= 0;
                 phaseMs = 0;
                 fx.sound(Feedback.CLEAR);
             }
@@ -527,7 +536,7 @@ class TowerScreen {
         } else if (hit(nextBtn, x, y)) {
             run.next();
             phaseMs = 0;
-            intro = run.boss();
+            intro = run.boss() || run.folk() >= 0;
         }
     }
 
@@ -602,6 +611,7 @@ class TowerScreen {
         }
         if (armedSlot >= 0 && (armedMs -= ms) <= 0) armedSlot = -1;
         if (!paused && bonusMs > 0) bonusMs = Math.max(0, bonusMs - ms);
+        if (!paused && speechMs > 0) speechMs = Math.max(0, speechMs - ms);
         if (!paused) for (int i = 0; i < flashMs.length; i++) flashMs[i] = Math.max(
             0,
             flashMs[i] - ms
@@ -620,6 +630,10 @@ class TowerScreen {
             } else if ((run.news & Rogue.BROOM) != 0) {
                 announce("SWEEP EARNED", 0xff4ade80);
                 fx.vibrate(40);
+            } else if ((run.news & Rogue.NIBBLED) != 0) {
+                announce("THE RAT TOOK A COIN", 0xfffacc15);
+            } else if ((run.news & Rogue.BUTTONED) != 0) {
+                announce("A SQUARE BECAME A BUTTON", 0xff94a3b8);
             } else announce("RENT BLOCKED", 0xfffacc15);
             run.news = 0;
         }
@@ -653,6 +667,15 @@ class TowerScreen {
             int from = seenPhase;
             seenPhase = run.phase;
             if (run.phase == Rogue.SHOP && from == Rogue.PLAY) shopTab = 0;
+            if (
+                from == Rogue.PLAY &&
+                (run.phase == Rogue.SHOP || run.phase == Rogue.PICK) &&
+                run.folk() >= 0
+            ) {
+                speechName = Folk.NAME[run.folk()];
+                speechLine = Folk.DEFEAT[run.folk()];
+                speechMs = 3400;
+            }
             if (
                 (run.phase == Rogue.WON || run.phase == Rogue.LOST) &&
                 !run.skipped &&
@@ -895,7 +918,8 @@ class TowerScreen {
         if (mother && !paused) drawMother(c);
         if (gift && !paused) drawGift(c);
         if (brokenMs > 0) drawBroken(c);
-        if (intro && !paused) {
+        if (intro && !paused && !run.boss()) drawFolkIntro(c, w);
+        else if (intro && !paused) {
             dim(c, 0xe60b0f19);
             float y = mainBtn.top;
             text(c, "FLOOR 4", w / 2, y - 66 * u, 5 * u, 0xff94a3b8);
@@ -921,6 +945,7 @@ class TowerScreen {
             );
             button(c, mainBtn, "Fight", 0xff991b1b, 0xffffffff);
         }
+        if (speechMs > 0 && !paused) drawSpeech(c, w);
         if (run.phase == Rogue.RETRY && !paused) drawRetry(c);
         if (run.phase == Rogue.WON || run.phase == Rogue.LOST) drawEnd(c);
         if (
@@ -1111,11 +1136,24 @@ class TowerScreen {
             );
         }
         if (!run.boss() && run.phase != Rogue.WON) drawHearts(c, w, t);
+        if (run.folk() >= 0 && run.phase == Rogue.PLAY) text(
+            c,
+            Folk.NAME[run.folk()] + " \u00b7 " + Folk.SHORT[run.folk()],
+            w * .41f,
+            t + 39 * u,
+            3.1f * u,
+            0xff7c8aa5
+        );
         int shown = run.boss() ? 1 : 3;
         float ns = 2.7f * u;
         text(c, "NEXT", w - 11 * u, t + 19.5f * u, 3.2f * u, 0xff94a3b8);
         for (int i = 0; i < shown; i++) {
+            if (run.fog()) {
+                text(c, "?", w - 11 * u, t + (25 + i * 9f) * u, 5.5f * u, 0xff475569);
+                continue;
+            }
             int type = i == 0 ? g.next : g.ahead.get(i - 1);
+            if (i == 0 && run.liar()) type = (g.next + 1 + (g.pieces % 6)) % 7;
             float ox = w - 11 * u - (type < 2 ? 2 : 1.5f) * ns,
                 oy = t + (21 + i * 9f) * u - (type == 0 ? ns : 0);
             {
@@ -1181,7 +1219,7 @@ class TowerScreen {
             // puzzle floors get a strong ghost: it is exactly what Place will do
             int alpha = run.live() ? 0x38000000 : 0x70000000;
             for (int[] q : Game.cells(g.type, g.rot)) {
-                block(
+                if (!run.hideLanding()) block(
                     c,
                     bx + (g.px + q[0]) * cell,
                     by + (gy + q[1]) * cell,
@@ -1192,7 +1230,7 @@ class TowerScreen {
             }
         }
         int[][] pieceSquares = Game.cells(g.type, g.rot);
-        if (run.phase == Rogue.PLAY && !g.over) {
+        if (run.phase == Rogue.PLAY && !g.over && !run.hideLanding()) {
             // where the upgrades will land, and how far a bomb will reach
             int gy = g.ghostY();
             for (int i = 0; i < 4; i++) {
@@ -1764,6 +1802,68 @@ class TowerScreen {
                 3.2f * u,
                 n == Rogue.MAX_PER_SHAPE ? 0xfffacc15 : 0xff94a3b8
             );
+        }
+    }
+
+    /** Splits a line at spaces so each piece is at most max characters. */
+    static java.util.List<String> wrap(String s, int max) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        while (s.length() > max) {
+            int cut = s.lastIndexOf(' ', max);
+            if (cut <= 0) break;
+            out.add(s.substring(0, cut));
+            s = s.substring(cut + 1);
+        }
+        out.add(s);
+        return out;
+    }
+
+    void drawFolkIntro(Canvas c, float w) {
+        int f = run.folk();
+        dim(c, 0xe60b0f19);
+        float y = mainBtn.top;
+        text(
+            c,
+            "FLOOR " + (run.floor + 1) + (run.tough() ? "  \u00b7  TOUGH FIGHT" : ""),
+            w / 2,
+            y - 70 * u,
+            5 * u,
+            run.tough() ? 0xfff87171 : 0xff94a3b8
+        );
+        text(c, Folk.NAME[f].toUpperCase(), w / 2, y - 57 * u, 7.6f * u, 0xffa5b4fc);
+        float ly = y - 42 * u;
+        for (String line : wrap(Folk.ARRIVE[f], 34)) {
+            text(c, line, w / 2, ly, 4.6f * u, 0xffe2e8f0);
+            ly += 6 * u;
+        }
+        ly += 5 * u;
+        for (String line : Folk.TWIST[f]) {
+            text(c, line, w / 2, ly, 4 * u, 0xfffacc15);
+            ly += 5.6f * u;
+        }
+        if (run.tough()) {
+            ly += 3 * u;
+            for (String line : wrap(Folk.TOUGH[f], 38)) {
+                text(c, line, w / 2, ly, 3.6f * u, 0xfff87171);
+                ly += 5 * u;
+            }
+        }
+        button(c, mainBtn, "Go", 0xff4338ca, 0xffffffff);
+    }
+
+    /** What the character says when you beat them. It fades by itself. */
+    void drawSpeech(Canvas c, float w) {
+        float a = Math.min(1, speechMs / 700f);
+        int al = (int) (255 * a) << 24;
+        float y = rerollBtn.top - 30 * u;
+        p.setColor(((int) (235 * a) << 24) | 0x0b0f19);
+        r.set(8 * u, y, w - 8 * u, y + 24 * u);
+        c.drawRoundRect(r, 5 * u, 5 * u, p);
+        text(c, speechName, w / 2, y + 8 * u, 4.4f * u, al | 0xa5b4fc);
+        float ly = y + 15 * u;
+        for (String line : wrap(speechLine, 38)) {
+            text(c, line, w / 2, ly, 3.8f * u, al | 0xe2e8f0);
+            ly += 5 * u;
         }
     }
 
