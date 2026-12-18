@@ -89,3 +89,38 @@ She has waited at the bottom of the tower for 150 years. She can't make the clim
 | The next run  | Her chair is empty. She went upstairs                               |
 
 Don't explain the connection before the credits.
+
+## The floors between bosses
+
+Draft. Three floors before each boss, and each floor is one character. Pick one option per floor, or mix and match. These are people and creatures who live in the tower, not villains: most of them just want to be left alone, and none of them can leave. The Peer Gynt characters are in the public domain.
+
+Each fight gets two lines: one when you arrive, one when you win. A tough fight room is the same character in a worse mood. Rest rooms and mystery rooms are for later.
+
+Peer's mother Åse, from the play, is not a character here. Grieg's mother is the only mother in the tower.
+
+### Floor 1: close to the ground, the music barely audible
+
+| Option      | Who they are                                                          | On arrival                                  | When beaten                         |
+| ----------- | --------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------- |
+| The Boyg    | A huge, shapeless thing from the play that only says "go round about" | "Go round about."                           | "...fine. Straight through, then."  |
+| Troll guard | A lesser troll from the Mountain King's court, on shift for 150 years | "Halt. Who goes... you're not on the list." | "Union says that's my break."       |
+| The Hummer  | A climber who got this far and now can't stop humming the song        | "Sorry. Is it in my head or in yours?"      | "Oh. It stopped. ...no, it's back." |
+
+### Floor 2: the failed climbers
+
+| Option             | Who they are                                                        | On arrival                                | When beaten                                |
+| ------------------ | ------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------ |
+| The Hiker          | Arrived with a good map and one sandwich. Has the same sandwich.    | "Which way is up? I had it a minute ago." | "Thanks. I'll just sit here and think."    |
+| The Bard           | Thought he could out-play the song and has been retuning ever since | "I'll show you how music is done."        | "It was a bit flat. The tower, I mean."    |
+| Sir Resting        | A knight who insists he is "just resting"                           | "I'm not stuck. I'm resting."             | "...do you know any way out?"              |
+| The Button Moulder | From the play: melts down people who left no mark and makes buttons | "Is that a button? Hold still."           | "You're not ready for the ladle. Not yet." |
+
+### Floor 3: the tower dwellers, just before the Landlord
+
+| Option         | Who they are                                                              | On arrival                                            | When beaten                           |
+| -------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| Mrs. Webb      | A spider who has been "just finishing" the same web for 40 years          | "Mind the web. It's load-bearing."                    | "Fine. Take it. It was ugly anyway."  |
+| The Mimic      | A creature that pretends to be a stairwell                                | "Stairs this way! Come on up!"                        | "...it was a nice stairwell, though." |
+| The Polite Rat | A tenant, three months behind on rent, trying very hard not to be noticed | "Excuse me. Are you with the Landlord? I'm not here." | "If he asks, I moved out. In 1923."   |
+
+The Polite Rat leads straight into the Landlord's floor, so it's the best fit for floor 3. The Boyg fits floor 1 for the same reason in reverse: the first creature you meet should be the weirdest.
