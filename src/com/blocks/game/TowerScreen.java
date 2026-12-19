@@ -6,13 +6,9 @@ import android.view.MotionEvent;
 import java.util.Random;
 
 /** Tower mode prototype. Deliberately plain: no art, no cutscenes. */
-class TowerScreen {
+class TowerScreen extends RunScreen<Rogue> {
 
-    final GameView v;
-    final Feedback fx;
-    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final RectF r = new RectF(),
-        placeBtn = new RectF(),
+    final RectF placeBtn = new RectF(),
         menuBtn = new RectF(),
         mainBtn = new RectF(),
         homeBtn = new RectF(),
@@ -24,7 +20,6 @@ class TowerScreen {
         rerollBtn = new RectF(),
         nextBtn = new RectF(),
         assistBtn = new RectF();
-    boolean assist;
     final RectF[] bagSlots = { new RectF(), new RectF(), new RectF() };
     int armedSlot = -1;
     long armedMs;
@@ -59,12 +54,7 @@ class TowerScreen {
     /** The floor whose shop has already paid out, so coming back from buying doesn't pay twice. */
     int paidFloor = -1;
     final RectF[] ownedCards = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
-    Rogue run;
-    /** The run as it was before the last placement. */
-    String undoSnap;
-    boolean mother;
-    final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
-    boolean paused, intro, gift, abandonArmed;
+    boolean gift;
     float shake, shownScore;
     String speechName = "",
         speechLine = "";
@@ -77,12 +67,9 @@ class TowerScreen {
     long tipMs;
     final RectF[] charmChips = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
     int sellArmed = -1,
-        ptr = -1,
-        axis,
         gesturePiece;
-    long phaseMs, downTime, violinMs;
-    int seenPhase;
-    float downX, downY, anchorX, anchorY, u, cell, bx, by, popup, newsT;
+    long violinMs;
+    float newsT;
     String newsText = "";
     /** Boss health last frame, the draining part of the health bar, and the last hit. */
     int seenHp = -1,
@@ -92,47 +79,91 @@ class TowerScreen {
     float chipHp, hitT;
     long pulseMs;
     int newsColor, lastBeep;
-    String popText = "";
 
     TowerScreen(GameView v, Feedback fx) {
-        this.v = v;
-        this.fx = fx;
-        final android.content.SharedPreferences prefs = v.prefs;
-        slot = new SaveSlot(
-            new SaveSlot.Store() {
-                public String get(String key) {
-                    return prefs.getString(key, "");
-                }
-
-                public void put(String key, String value) {
-                    prefs.edit().putString(key, value).apply();
-                }
-            },
-            SAVE,
-            Rogue.class
-        );
-        assist = v.prefs.getBoolean("assist", false);
+        super(v, fx, SAVE, Rogue.class);
         restart();
     }
 
     static final String SAVE = "save_tower";
-    long savedAs;
-    SaveSlot slot;
-    /** How long left to tell the player their saved run couldn't be loaded. */
-    long brokenMs;
 
-    void saveNow() {
-        boolean over = run.phase == Rogue.WON || run.phase == Rogue.LOST;
-        if (over) slot.clear();
-        else slot.write(new Save(run, mother, gift, intro));
-        v.prefs
-            .edit()
-            .putInt(SAVE + "_floor", over ? 0 : run.floor + 1)
-            .apply();
+    @Override
+    Rogue newRun() {
+        Rogue run = new Rogue(new Rng(new Random().nextLong()));
+        run.castSeed = new Random().nextLong() | 1L;
+        run.startFloor();
+        return run;
+    }
+
+    @Override
+    Class<Rogue> runType() {
+        return Rogue.class;
+    }
+
+    @Override
+    void resetScreen() {
+        paidFloor = -1;
+        gift = false;
+        shake = shownScore = 0;
+        tip = -1;
+        sellArmed = -1;
+        violinMs = 0;
+    }
+
+    @Override
+    boolean giftOpen() {
+        return gift;
+    }
+
+    @Override
+    void restoreGift(Save s) {
+        gift = s.gift;
+    }
+
+    @Override
+    void resumed() {
+        // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
+        run.settle();
+        paidFloor = run.phase == Rogue.SHOP || run.buying ? run.floor : -1;
+        paused = !mother && run.phase != Rogue.LOST;
+        run.brace();
+    }
+
+    @Override
+    boolean undoUsed() {
+        return run.undoUsed;
+    }
+
+    @Override
+    void undone() {
+        run.g.events = 0;
+        shownScore = run.score;
+        popup = shake = 0;
+    }
+
+    @Override
+    boolean pausable() {
+        return run.phase == Rogue.PLAY || run.phase == Rogue.SHOP;
+    }
+
+    @Override
+    void beforePause() {
+        run.brace();
+    }
+
+    @Override
+    boolean playing() {
+        return run.phase == Rogue.PLAY && !paused && !intro && !mother && !gift;
+    }
+
+    @Override
+    String[] giftText() {
+        return Mother.TOWER;
     }
 
     /** Changes whenever something worth keeping has happened. */
-    long fingerprint() {
+    @Override
+    long runFingerprint() {
         long f = run.phase;
         f = f * 31 + run.floor;
         f = f * 31 + run.coins;
@@ -141,86 +172,7 @@ class TowerScreen {
         f = f * 31 + (run.cushion ? 1 : 0) + run.hearts * 13 + run.roomKind * 3 + run.note.length();
         for (int k : run.took) f = f * 31 + k;
         f = f * 31 + run.score;
-        f = f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
-        return f * 31 + (mother ? 1 : 0) + (intro ? 2 : 0) + (gift ? 4 : 0);
-    }
-
-    /** Picks up the saved run, paused, if there is one. */
-    void resumeSaved() {
-        Save s = slot.load();
-        if (s == null) {
-            if (slot.broken) {
-                brokenMs = 7000;
-                v.prefs
-                    .edit()
-                    .putInt(SAVE + "_floor", 0)
-                    .apply();
-            }
-            return;
-        }
-        run = (Rogue) s.run;
-        mother = s.mother;
-        gift = s.gift;
-        intro = s.intro;
-        seenPhase = run.phase;
-        savedAs = fingerprint();
-        // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
-        run.settle();
-        paidFloor = run.phase == Rogue.SHOP || run.buying ? run.floor : -1;
-        paused = !mother && run.phase != Rogue.LOST;
-        run.brace();
-    }
-
-    boolean canUndo() {
-        return undoSnap != null && !run.undoUsed && !run.boss() && playing();
-    }
-
-    void undo() {
-        Save s = Save.decode(undoSnap, Rogue.class);
-        undoSnap = null;
-        if (s == null) return;
-        run = (Rogue) s.run;
-        run.undoUsed = true;
-        run.g.events = 0;
-        shownScore = run.score;
-        popup = shake = 0;
-        saveNow();
-        savedAs = fingerprint();
-        fx.sound(Feedback.ROTATE);
-    }
-
-    void restart() {
-        run = new Rogue(new Rng(new Random().nextLong()));
-        run.castSeed = new Random().nextLong() | 1L;
-        run.startFloor();
-        paidFloor = -1;
-        undoSnap = null;
-        paused = intro = gift = abandonArmed = false;
-        shake = shownScore = 0;
-        tip = -1;
-        mother = true;
-        sellArmed = ptr = -1;
-        phaseMs = violinMs = 0;
-        seenPhase = Rogue.PLAY;
-        popup = 0;
-    }
-
-    void pause() {
-        saveNow();
-        abandonArmed = false;
-        if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) paused = true;
-        run.brace();
-        ptr = -1;
-    }
-
-    void back() {
-        if (run.phase == Rogue.WON || run.phase == Rogue.LOST) v.goHome();
-        else if (paused) paused = abandonArmed = false;
-        else pause();
-    }
-
-    boolean playing() {
-        return run.phase == Rogue.PLAY && !paused && !intro && !mother && !gift;
+        return f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
     }
 
     void layout() {
@@ -302,10 +254,6 @@ class TowerScreen {
             ptr = -1;
             release(e.getX(idx), e.getY(idx));
         }
-    }
-
-    boolean hit(RectF b, float x, float y) {
-        return b.contains(downX, downY) && b.contains(x, y);
     }
 
     void release(float x, float y) {
@@ -864,26 +812,6 @@ class TowerScreen {
         newsT = s.length() > 0 ? 1 : 0;
     }
 
-    void text(Canvas c, String s, float x, float y, float size, int color) {
-        v.text(c, s, x, y, size, color);
-    }
-
-    void button(Canvas c, RectF b, String label, int fill, int color) {
-        p.setColor(fill);
-        c.drawRoundRect(b, 5 * u, 5 * u, p);
-        text(c, label, b.centerX(), b.centerY() + 2.1f * u, 5.6f * u, color);
-    }
-
-    void bar(Canvas c, float l, float t, float right, float h, float frac, int color) {
-        p.setColor(0xff1e293b);
-        r.set(l, t, right, t + h);
-        c.drawRoundRect(r, h / 2, h / 2, p);
-        if (frac <= 0) return;
-        p.setColor(color);
-        r.set(l, t, l + (right - l) * Math.min(1, frac), t + h);
-        c.drawRoundRect(r, h / 2, h / 2, p);
-    }
-
     void block(Canvas c, float x, float y, float size, int color) {
         float s = size * .06f;
         p.setColor(color);
@@ -1005,12 +933,6 @@ class TowerScreen {
         c.drawRoundRect(r, 4 * u, 4 * u, p);
         text(c, "Sorry, we couldn't load your saved run.", w / 2, t + 9 * u, 3.8f * u, 0xffffffff);
         text(c, "This one's a fresh climb.", w / 2, t + 14 * u, 3.3f * u, 0xfffca5a5);
-    }
-
-    void dim(Canvas c, int color) {
-        p.setColor(color);
-        r.set(0, 0, v.getWidth(), v.getHeight());
-        c.drawRect(r, p);
     }
 
     void drawBoard(Canvas c, float dt) {
@@ -1864,39 +1786,6 @@ class TowerScreen {
         for (String line : wrap(speechLine, 38)) {
             text(c, line, w / 2, ly, 3.8f * u, al | 0xe2e8f0);
             ly += 5 * u;
-        }
-    }
-
-    void drawMother(Canvas c) {
-        float w = v.getWidth(),
-            t = v.padTop;
-        p.setColor(0xfa0b0f19);
-        r.set(0, t + 16 * u, w, v.getHeight());
-        c.drawRect(r, p);
-        text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
-        text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
-        String say = Mother.line(v.prefs.getString("last_run", ""), v.prefs.getInt("runs", 0));
-        int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
-        if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
-        else {
-            text(c, say.substring(0, cut), w / 2, t + 67.5f * u, 4.6f * u, 0xffe2e8f0);
-            text(c, say.substring(cut + 1), w / 2, t + 74 * u, 4.6f * u, 0xffe2e8f0);
-        }
-        int[] fill = { 0xff151c2e, 0xff1e1b4b, 0xff450a0a };
-        for (int i = 0; i < 3; i++) {
-            RectF b = giftCards[i];
-            b.set(6 * u, t + (85 + i * 30) * u, w - 6 * u, t + (111 + i * 30) * u);
-            p.setColor(fill[i]);
-            c.drawRoundRect(b, 5 * u, 5 * u, p);
-            text(c, Mother.TITLE[i], b.centerX(), b.top + 11 * u, 4.6f * u, 0xffffffff);
-            text(
-                c,
-                Mother.TOWER[i],
-                b.centerX(),
-                b.top + 19.5f * u,
-                3.5f * u,
-                i == 2 ? 0xfff87171 : 0xfffacc15
-            );
         }
     }
 

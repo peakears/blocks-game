@@ -6,7 +6,7 @@ import android.view.MotionEvent;
 import java.util.Random;
 
 /** Lab mode screens. Deliberately plain: this exists to find out if the mechanic is fun. */
-class LabScreen {
+class LabScreen extends RunScreen<Lab> {
 
     static final String[] ICON = {
         "\uD83E\uDE99",
@@ -18,11 +18,7 @@ class LabScreen {
         "\uD83E\uDDF4",
         "\uD83D\uDDA8",
     };
-    final GameView v;
-    final Feedback fx;
-    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final RectF r = new RectF(),
-        placeBtn = new RectF(),
+    final RectF placeBtn = new RectF(),
         menuBtn = new RectF(),
         mainBtn = new RectF(),
         homeBtn = new RectF(),
@@ -36,140 +32,84 @@ class LabScreen {
     final RectF[] handCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] offerCards = { new RectF(), new RectF(), new RectF() };
     final RectF[] deckCards = new RectF[Lab.MAX_DECK];
-    Lab run;
-    String undoSnap;
-    boolean abandonArmed;
     boolean viewing;
-    boolean mother;
-    final RectF[] giftCards = { new RectF(), new RectF(), new RectF() };
-    boolean paused, intro, assist;
     int upgrade = -1;
     Lab.Piece target;
-    int ptr = -1,
-        axis,
-        seenPhase;
-    long phaseMs, downTime;
-    float downX, downY, anchorX, anchorY, u, cell, bx, by, popup, edCell, edX, edY;
-    String popText = "";
+    float edCell, edX, edY;
 
     LabScreen(GameView v, Feedback fx) {
-        this.v = v;
-        this.fx = fx;
-        final android.content.SharedPreferences prefs = v.prefs;
-        slot = new SaveSlot(
-            new SaveSlot.Store() {
-                public String get(String key) {
-                    return prefs.getString(key, "");
-                }
-
-                public void put(String key, String value) {
-                    prefs.edit().putString(key, value).apply();
-                }
-            },
-            SAVE,
-            Lab.class
-        );
-        assist = v.prefs.getBoolean("assist", false);
+        super(v, fx, SAVE, Lab.class);
+        buttonText = 5.4f;
         for (int i = 0; i < deckCards.length; i++) deckCards[i] = new RectF();
         restart();
     }
 
     static final String SAVE = "save_lab";
-    long savedAs;
-    SaveSlot slot;
-    /** How long left to tell the player their saved run couldn't be loaded. */
-    long brokenMs;
 
-    void saveNow() {
-        boolean over = run.phase == Lab.WON || run.phase == Lab.LOST;
-        if (over) slot.clear();
-        else slot.write(new Save(run, mother, false, intro));
-        v.prefs
-            .edit()
-            .putInt(SAVE + "_floor", over ? 0 : run.floor + 1)
-            .apply();
+    @Override
+    Lab newRun() {
+        return new Lab(new Rng(new Random().nextLong()));
+    }
+
+    @Override
+    Class<Lab> runType() {
+        return Lab.class;
+    }
+
+    @Override
+    void resetScreen() {
+        viewing = false;
+        upgrade = -1;
+        target = null;
+    }
+
+    @Override
+    void resumed() {
+        paused = !mother;
+    }
+
+    @Override
+    boolean undoUsed() {
+        return run.undoUsed;
+    }
+
+    @Override
+    void undone() {
+        popup = 0;
+    }
+
+    @Override
+    boolean pausable() {
+        return run.phase == Lab.PLAY || run.phase == Lab.REWARD;
+    }
+
+    @Override
+    boolean playing() {
+        return run.phase == Lab.PLAY && !paused && !intro && !mother && !viewing;
+    }
+
+    @Override
+    boolean closeOverlay() {
+        if (viewing) viewing = false;
+        else if (target != null) target = null;
+        else if (upgrade >= 0) upgrade = -1;
+        else return false;
+        return true;
+    }
+
+    @Override
+    String[] giftText() {
+        return Mother.LAB;
     }
 
     /** Changes whenever something worth keeping has happened. */
-    long fingerprint() {
+    @Override
+    long runFingerprint() {
         long f = run.phase;
         f = f * 31 + run.floor;
         f = f * 31 + run.coins;
         f = f * 31 + run.score;
-        f = f * 31 + run.piecesLeft * 31 + run.deck.size();
-        return f * 31 + (mother ? 1 : 0) + (intro ? 2 : 0) + (false ? 4 : 0);
-    }
-
-    /** Picks up the saved run, paused, if there is one. */
-    void resumeSaved() {
-        Save s = slot.load();
-        if (s == null) {
-            if (slot.broken) {
-                brokenMs = 7000;
-                v.prefs
-                    .edit()
-                    .putInt(SAVE + "_floor", 0)
-                    .apply();
-            }
-            return;
-        }
-        run = (Lab) s.run;
-        mother = s.mother;
-
-        intro = s.intro;
-        seenPhase = run.phase;
-        savedAs = fingerprint();
-        paused = !mother;
-    }
-
-    boolean canUndo() {
-        return undoSnap != null && !run.undoUsed && !run.boss() && playing();
-    }
-
-    void undo() {
-        Save s = Save.decode(undoSnap, Lab.class);
-        undoSnap = null;
-        if (s == null) return;
-        run = (Lab) s.run;
-        run.undoUsed = true;
-        popup = 0;
-        saveNow();
-        savedAs = fingerprint();
-        fx.sound(Feedback.ROTATE);
-    }
-
-    void restart() {
-        run = new Lab(new Rng(new Random().nextLong()));
-        undoSnap = null;
-        viewing = false;
-        paused = intro = false;
-        mother = true;
-        upgrade = -1;
-        target = null;
-        ptr = -1;
-        phaseMs = 0;
-        seenPhase = Lab.PLAY;
-        popup = 0;
-    }
-
-    void pause() {
-        saveNow();
-        abandonArmed = false;
-        if (run.phase == Lab.PLAY || run.phase == Lab.REWARD) paused = true;
-        ptr = -1;
-    }
-
-    void back() {
-        if (run.phase == Lab.WON || run.phase == Lab.LOST) v.goHome();
-        else if (paused) paused = false;
-        else if (viewing) viewing = false;
-        else if (target != null) target = null;
-        else if (upgrade >= 0) upgrade = -1;
-        else pause();
-    }
-
-    boolean playing() {
-        return run.phase == Lab.PLAY && !paused && !intro && !mother && !viewing;
+        return f * 31 + run.piecesLeft * 31 + run.deck.size();
     }
 
     void layout() {
@@ -246,10 +186,6 @@ class LabScreen {
 
     boolean onBoard() {
         return downY < by + cell * Lab.H && !menuBtn.contains(downX, downY);
-    }
-
-    boolean hit(RectF b, float x, float y) {
-        return b.contains(downX, downY) && b.contains(x, y);
     }
 
     void release(float x, float y) {
@@ -474,26 +410,6 @@ class LabScreen {
         fx.music(track, !intro && (run.phase == Lab.PLAY || run.phase == Lab.REWARD), speed);
     }
 
-    void text(Canvas c, String s, float x, float y, float size, int color) {
-        v.text(c, s, x, y, size, color);
-    }
-
-    void button(Canvas c, RectF b, String label, int fill, int color) {
-        p.setColor(fill);
-        c.drawRoundRect(b, 5 * u, 5 * u, p);
-        text(c, label, b.centerX(), b.centerY() + 2.1f * u, 5.4f * u, color);
-    }
-
-    void bar(Canvas c, float l, float t, float right, float h, float frac, int color) {
-        p.setColor(0xff1e293b);
-        r.set(l, t, right, t + h);
-        c.drawRoundRect(r, h / 2, h / 2, p);
-        if (frac <= 0) return;
-        p.setColor(color);
-        r.set(l, t, l + (right - l) * Math.min(1, frac), t + h);
-        c.drawRoundRect(r, h / 2, h / 2, p);
-    }
-
     void block(Canvas c, float x, float y, float size, int color, int socket) {
         float s = size * .06f;
         p.setColor(color);
@@ -514,12 +430,6 @@ class LabScreen {
             oy = cy - (pc.height() * size) / 2;
         for (Lab.Cell q : pc.cells)
             block(c, ox + q.x * size, oy + q.y * size, size, GameView.COL[pc.color - 1], q.socket);
-    }
-
-    void dim(Canvas c, int color) {
-        p.setColor(color);
-        r.set(0, 0, v.getWidth(), v.getHeight());
-        c.drawRect(r, p);
     }
 
     void draw(Canvas c, float dt) {
@@ -860,39 +770,6 @@ class LabScreen {
             text(c, Lab.DESC[upgrade], w / 2, skipBtn.top - 8 * u, 3.4f * u, 0xff94a3b8);
         }
         button(c, skipBtn, "Back", 0xff1e293b, 0xffe2e8f0);
-    }
-
-    void drawMother(Canvas c) {
-        float w = v.getWidth(),
-            t = v.padTop;
-        p.setColor(0xfa0b0f19);
-        r.set(0, t + 16 * u, w, v.getHeight());
-        c.drawRect(r, p);
-        text(c, "\uD83D\uDC75", w / 2, t + 44 * u, 24 * u, 0xffffffff);
-        text(c, "GRIEG'S MOTHER", w / 2, t + 58 * u, 5 * u, 0xff94a3b8);
-        String say = Mother.line(v.prefs.getString("last_run", ""), v.prefs.getInt("runs", 0));
-        int cut = say.length() > 32 ? say.lastIndexOf(' ', 32) : -1;
-        if (cut < 0) text(c, say, w / 2, t + 70 * u, 4.6f * u, 0xffe2e8f0);
-        else {
-            text(c, say.substring(0, cut), w / 2, t + 67.5f * u, 4.6f * u, 0xffe2e8f0);
-            text(c, say.substring(cut + 1), w / 2, t + 74 * u, 4.6f * u, 0xffe2e8f0);
-        }
-        int[] fill = { 0xff151c2e, 0xff1e1b4b, 0xff450a0a };
-        for (int i = 0; i < 3; i++) {
-            RectF b = giftCards[i];
-            b.set(6 * u, t + (85 + i * 30) * u, w - 6 * u, t + (111 + i * 30) * u);
-            p.setColor(fill[i]);
-            c.drawRoundRect(b, 5 * u, 5 * u, p);
-            text(c, Mother.TITLE[i], b.centerX(), b.top + 11 * u, 4.6f * u, 0xffffffff);
-            text(
-                c,
-                Mother.LAB[i],
-                b.centerX(),
-                b.top + 19.5f * u,
-                3.5f * u,
-                i == 2 ? 0xfff87171 : 0xfffacc15
-            );
-        }
     }
 
     void drawEnd(Canvas c) {

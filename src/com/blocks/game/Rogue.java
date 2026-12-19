@@ -3,7 +3,7 @@ package com.blocks.game;
 import java.util.*;
 
 /** Tower mode prototype: run state, scoring, Charms, shop and The Landlord. No Android. */
-public class Rogue {
+public class Rogue implements Run {
 
     public static final int PLAY = 0,
         SHOP = 1,
@@ -551,6 +551,22 @@ public class Rogue {
             int id = Arrays.asList(table).indexOf(o);
             if (id >= 0) into.add(id);
         }
+    }
+
+    public boolean over() {
+        return phase == WON || phase == LOST;
+    }
+
+    public int currentPhase() {
+        return phase;
+    }
+
+    public int floorIndex() {
+        return floor;
+    }
+
+    public void markUndone() {
+        undoUsed = true;
     }
 
     public boolean boss() {

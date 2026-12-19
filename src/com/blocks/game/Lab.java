@@ -3,7 +3,7 @@ package com.blocks.game;
 import java.util.*;
 
 /** Lab mode: a deck of customizable pieces, a hand of three, sockets and surgeries. No Android. */
-public class Lab {
+public class Lab implements Run {
 
     public static final int W = 10,
         H = 20;
@@ -300,6 +300,22 @@ public class Lab {
         ) throw new IllegalArgumentException("nothing in hand");
         l.rng.restore(Save.Read.big(m, "rng", l.rng.state()));
         return l;
+    }
+
+    public boolean over() {
+        return phase == WON || phase == LOST;
+    }
+
+    public int currentPhase() {
+        return phase;
+    }
+
+    public int floorIndex() {
+        return floor;
+    }
+
+    public void markUndone() {
+        undoUsed = true;
     }
 
     public boolean boss() {
