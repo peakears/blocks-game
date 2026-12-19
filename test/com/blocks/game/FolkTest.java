@@ -14,9 +14,9 @@ public class FolkTest {
         long seed = 1;
         while (Folk.at(seed, floor) != id) seed++;
         Rogue r = new Rogue(new Rng(5));
-        r.castSeed = seed;
+        r.cast.seed = seed;
         r.floor = floor;
-        r.roomKind = tough ? Rogue.HARD : Rogue.FIGHT;
+        r.roomKind = tough ? TowerMap.HARD : TowerMap.FIGHT;
         r.startFloor();
         return r;
     }
@@ -92,18 +92,18 @@ public class FolkTest {
     @Test
     public void theBardHalvesSingles() {
         Rogue r = on(Folk.BARD, false);
-        assertEquals(50, r.folkPoints(1, 100));
-        assertEquals(100, r.folkPoints(2, 100));
-        assertEquals(25, on(Folk.BARD, true).folkPoints(1, 100));
+        assertEquals(50, r.cast.points(1, 100));
+        assertEquals(100, r.cast.points(2, 100));
+        assertEquals(25, on(Folk.BARD, true).cast.points(1, 100));
     }
 
     @Test
     public void sirRestingsArmourWearsOff() {
         Rogue r = on(Folk.KNIGHT, false);
-        assertEquals(3, r.armour);
-        for (int i = 0; i < 3; i++) assertEquals(50, r.folkPoints(2, 100));
-        assertEquals(100, r.folkPoints(2, 100));
-        assertEquals(5, on(Folk.KNIGHT, true).armour);
+        assertEquals(3, r.cast.armour);
+        for (int i = 0; i < 3; i++) assertEquals(50, r.cast.points(2, 100));
+        assertEquals(100, r.cast.points(2, 100));
+        assertEquals(5, on(Folk.KNIGHT, true).cast.armour);
     }
 
     @Test
@@ -111,9 +111,9 @@ public class FolkTest {
         Rogue r = on(Folk.MOULDER, false);
         r.g.board = new int[Game.H][Game.W];
         r.g.board[19][0] = 3;
-        for (int i = 0; i < 5; i++) r.folkTurn();
+        for (int i = 0; i < 5; i++) r.cast.turn();
         assertEquals(3, r.g.board[19][0]);
-        r.folkTurn();
+        r.cast.turn();
         assertEquals(Rogue.GARBAGE, r.g.board[19][0]);
         assertTrue((r.news & Rogue.BUTTONED) != 0);
     }
@@ -122,15 +122,15 @@ public class FolkTest {
     public void theRatNibblesButNeverTakesTheLastCoin() {
         Rogue r = on(Folk.RAT, false);
         r.coins = 5;
-        for (int i = 0; i < 6; i++) r.folkTurn();
+        for (int i = 0; i < 6; i++) r.cast.turn();
         assertEquals(4, r.coins);
         assertTrue((r.news & Rogue.NIBBLED) != 0);
         r.coins = 1;
-        for (int i = 0; i < 6; i++) r.folkTurn();
+        for (int i = 0; i < 6; i++) r.cast.turn();
         assertEquals(1, r.coins);
         Rogue t = on(Folk.RAT, true);
         t.coins = 5;
-        for (int i = 0; i < 4; i++) t.folkTurn();
+        for (int i = 0; i < 4; i++) t.cast.turn();
         assertEquals(4, t.coins);
     }
 
@@ -159,22 +159,22 @@ public class FolkTest {
         int before = r.piecesLeft;
         r.drop();
         assertEquals(before - 1, r.piecesLeft);
-        assertEquals(1, r.folkTick);
+        assertEquals(1, r.cast.tick);
     }
 
     @Test
     public void characterStateSurvivesASave() {
         Rogue r = on(Folk.HUMMER, true);
-        r.folkTick = 3;
-        r.armour = 2;
+        r.cast.tick = 3;
+        r.cast.armour = 2;
         Rogue back = (Rogue) Save.decode(
             new Save(r, false, false, false).encode(),
             Rogue.class
         ).run;
-        assertEquals(r.castSeed, back.castSeed);
+        assertEquals(r.cast.seed, back.cast.seed);
         assertEquals(Folk.HUMMER, back.folk());
-        assertEquals(3, back.folkTick);
-        assertEquals(2, back.armour);
+        assertEquals(3, back.cast.tick);
+        assertEquals(2, back.cast.armour);
         assertEquals(2, back.g.repeatEvery);
     }
 }

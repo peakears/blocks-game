@@ -100,15 +100,15 @@ public class SaveTest {
     /** A run in the middle of the Landlord fight, with something in every part of the save. */
     Rogue midFight() {
         Rogue r = new Rogue(new Rng(11));
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.DOUBLE_DIP);
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.DOUBLE_DIP);
         r.floor = Rogue.TARGET.length;
         r.startFloor();
-        r.raiseFloor(true);
+        r.lord.raiseFloor(true);
         r.hp = 3240;
         r.coins = 14;
-        r.strikes = 1;
-        r.rentIn = 4;
+        r.lord.strikes = 1;
+        r.lord.rentIn = 4;
         r.swaps = 2;
         r.bag().add(Rogue.BOMB);
         r.totalLines = 31;
@@ -126,7 +126,7 @@ public class SaveTest {
             new Save(back, false, false, false).encode()
         );
         assertEquals(3240, back.hp);
-        assertEquals(1, back.strikes);
+        assertEquals(1, back.lord.strikes);
         assertEquals(Arrays.asList(Rogue.BOMB), back.bag());
         assertArrayEquals(r.g.power, back.g.power);
     }
@@ -157,7 +157,7 @@ public class SaveTest {
     public void aCharmWeRemovedIsDropped() {
         String json = new Save(midFight(), false, false, false).encode();
         Rogue back = (Rogue) Save.decode(json.replace("double_dip", "retired"), Rogue.class).run;
-        assertEquals(Arrays.asList(Rogue.PURIST), back.charms);
+        assertEquals(Arrays.asList(Charm.PURIST), back.charms);
     }
 
     @Test
@@ -179,11 +179,11 @@ public class SaveTest {
         String json = new Save(midFight(), false, false, false).encode();
         Rogue a = (Rogue) Save.decode(json, Rogue.class).run,
             b = (Rogue) Save.decode(json, Rogue.class).run;
-        a.stock();
-        b.stock();
-        assertEquals(a.offers, b.offers);
-        a.raiseFloor(true);
-        b.raiseFloor(true);
+        a.shop.stock();
+        b.shop.stock();
+        assertEquals(a.shop.offers, b.shop.offers);
+        a.lord.raiseFloor(true);
+        b.lord.raiseFloor(true);
         assertArrayEquals(a.g.board, b.g.board);
         assertArrayEquals(a.g.power, b.g.power);
     }
@@ -299,7 +299,17 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "angry armour bag bestLines bestMove broom buying castSeed charms coins counted cushion evictions floor folkTick frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase pickChosen pickOffers piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score shopUpgrade skipped strikes stun swaps took totalLines undoUsed"
+            "bag bestLines bestMove broom cast charms coins counted floor g hearts hp lastFired lastMult lastPoints lord lostWhy map news phase piecesLeft rng roomKind scale score shop skipped swaps totalLines undoUsed"
+        );
+        fields(Cast.class, "armour r seed tick");
+        fields(TowerMap.class, "note r rooms took");
+        fields(
+            Shop.class,
+            "buying interest offers payout pickChosen pickOffers r rerollCost shopUpgrade"
+        );
+        fields(
+            Landlord.class,
+            "angry cushion evictions frenzyMs junkMs mode noticeMs r rentIn rentPaid strikes stun"
         );
         fields(
             Lab.class,
@@ -315,17 +325,17 @@ public class SaveTest {
         claim(r);
         r.next();
         r.hearts = 2;
-        r.rooms[1][0] = Rogue.REST;
-        r.rooms[1][1] = Rogue.FIGHT;
+        r.map.rooms[1][0] = TowerMap.REST;
+        r.map.rooms[1][1] = TowerMap.FIGHT;
         r.choose(0);
         Rogue back = roundTrip(r);
         assertEquals(Rogue.MAP, back.phase);
         assertEquals(1, back.floor);
         assertEquals(3, back.hearts);
-        assertEquals(r.note, back.note);
-        assertArrayEquals(r.rooms[1], back.rooms[1]);
-        assertArrayEquals(r.rooms[2], back.rooms[2]);
-        assertArrayEquals(r.took, back.took);
+        assertEquals(r.map.note, back.map.note);
+        assertArrayEquals(r.map.rooms[1], back.map.rooms[1]);
+        assertArrayEquals(r.map.rooms[2], back.map.rooms[2]);
+        assertArrayEquals(r.map.took, back.map.took);
         back.proceed();
         assertEquals(2, back.floor);
     }
@@ -350,7 +360,7 @@ public class SaveTest {
         assertFalse(old.contains("\"tower\":{"));
         Rogue back = (Rogue) Save.decode(old, Rogue.class).run;
         assertEquals(Rogue.MAX_HEARTS, back.hearts);
-        assertEquals(Rogue.FIGHT, back.rooms[0][0]);
+        assertEquals(TowerMap.FIGHT, back.map.rooms[0][0]);
     }
 
     /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */

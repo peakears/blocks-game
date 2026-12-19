@@ -90,6 +90,8 @@ public class Game {
     public int[][] sock = new int[H][W];
     /** What the last clear set off: squares blown up by bombs, and upgrades cleared. */
     public int blown, goldCleared, multCleared, freezeCleared;
+    /** Per column, the lowest square a bomb took from a row that stays (or -1), so what is above it can fall. */
+    private final int[] hole = new int[W];
     public int piecePower = -1,
         pieceCell,
         nextPower = -1,
@@ -135,7 +137,7 @@ public class Game {
             Map<String, Object> u = new LinkedHashMap<String, Object>();
             u.put("shape", letter(t));
             u.put("square", i);
-            u.put("upgrade", Rogue.UP_ID[upgrades[t][i] - 1]);
+            u.put("upgrade", Upgrade.ID[upgrades[t][i] - 1]);
             ups.add(u);
         }
         m.put("upgrades", ups);
@@ -144,7 +146,7 @@ public class Game {
             Map<String, Object> q = new LinkedHashMap<String, Object>();
             q.put("x", x);
             q.put("y", y);
-            q.put("upgrade", Rogue.UP_ID[sock[y][x] - 1]);
+            q.put("upgrade", Upgrade.ID[sock[y][x] - 1]);
             squares.add(q);
         }
         m.put("squares", squares);
@@ -180,7 +182,7 @@ public class Game {
         for (int[] row : upgrades) Arrays.fill(row, 0);
         for (Object o : Save.Read.list(m, "upgrades")) {
             Map<String, Object> u = Save.Read.map(o);
-            int id = Arrays.asList(Rogue.UP_ID).indexOf(u.get("upgrade"));
+            int id = Arrays.asList(Upgrade.ID).indexOf(u.get("upgrade"));
             int sq = Save.Read.num(u, "square", -1);
             // an upgrade that no longer exists is simply gone
             if (id >= 0 && sq >= 0 && sq < 4) upgrades[type(u.get("shape"))][sq] = id + 1;
@@ -188,7 +190,7 @@ public class Game {
         sock = new int[H][W];
         for (Object o : Save.Read.list(m, "squares")) {
             Map<String, Object> q = Save.Read.map(o);
-            int id = Arrays.asList(Rogue.UP_ID).indexOf(q.get("upgrade"));
+            int id = Arrays.asList(Upgrade.ID).indexOf(q.get("upgrade"));
             if (id >= 0) sock[Save.Read.num(q, "y", 0)][Save.Read.num(q, "x", 0)] = id + 1;
         }
         Map<String, Object> p = Save.Read.map(m.get("piece"));
@@ -456,7 +458,27 @@ public class Game {
 
     /** Removes full rows, remembering any powerups that were in them. */
     int clearFull() {
+        blown = goldCleared = multCleared = freezeCleared = 0;
+        int total = 0,
+            n;
+        // a bomb can drop squares into a gap that finishes another row, and so on
+        do {
+            n = clearPass(total);
+            total += n;
+        } while (n > 0);
+        return total;
+    }
+
+    private int clearPass(int already) {
         blast();
+        // how many full rows sit below each row, which is how far it will fall
+        int[] clearedBelow = new int[H];
+        for (int y = H - 1, c = 0; y >= 0; y--) {
+            clearedBelow[y] = c;
+            boolean full = true;
+            for (int v : board[y]) if (v == 0) full = false;
+            if (full) c++;
+        }
         int n = 0;
         for (int y = H - 1; y >= 0; y--) {
             boolean full = true;
@@ -466,9 +488,9 @@ public class Game {
                     break;
                 }
             if (full) {
-                if (n < 4) {
-                    clearedRows[n] = y;
-                    clearedCells[n] = board[y].clone();
+                if (already + n < 4) {
+                    clearedRows[already + n] = y;
+                    clearedCells[already + n] = board[y].clone();
                 }
                 for (int x = 0; x < W; x++) if (power[y][x] != 0) triggered.add(new int[] {
                     power[y][x] - 1,
@@ -487,6 +509,7 @@ public class Game {
             power[y] = new int[W];
             sock[y] = new int[W];
         }
+        fillHoles(clearedBelow);
         return n;
     }
 
@@ -495,7 +518,7 @@ public class Game {
      * (and chain), and the rest are counted for the mode to pay out.
      */
     private void blast() {
-        blown = goldCleared = multCleared = freezeCleared = 0;
+        Arrays.fill(hole, -1);
         boolean[][] gone = new boolean[H][W];
         boolean[] full = new boolean[H];
         ArrayList<int[]> bombs = new ArrayList<int[]>();
@@ -525,9 +548,25 @@ public class Game {
             else if (sock[y][x] == UP_FREEZE) freezeCleared++;
             sock[y][x] = 0;
             if (full[y]) continue;
+            hole[x] = Math.max(hole[x], y);
             // a square a bomb took from a row that stays: any powerup in it is freed
             if (power[y][x] != 0) triggered.add(new int[] { power[y][x] - 1, x, y });
             board[y][x] = power[y][x] = 0;
+        }
+    }
+
+    /** Once the full rows are gone, what sat above a bomb's hole falls into it. */
+    private void fillHoles(int[] clearedBelow) {
+        for (int x = 0; x < W; x++) {
+            if (hole[x] < 0) continue;
+            int to = hole[x] + clearedBelow[hole[x]];
+            for (int y = to; y >= 0; y--) if (board[y][x] != 0) {
+                board[to][x] = board[y][x];
+                power[to][x] = power[y][x];
+                sock[to][x] = sock[y][x];
+                board[y][x] = power[y][x] = sock[y][x] = 0;
+                to--;
+            }
         }
     }
 
@@ -707,14 +746,14 @@ public class Game {
         events |= LOCK;
         if (n > 0) {
             events |= CLEAR;
-            clearedCount = n;
+            clearedCount = Math.min(n, 4);
             combo++;
             maxCombo = Math.max(maxCombo, combo);
-            if (n == 4) tetrises++;
+            if (n >= 4) tetrises++;
             score += 50 * (combo - 1) * level;
         } else combo = 0;
         int[] pts = { 0, 100, 300, 500, 800 };
-        score += pts[n] * level;
+        score += pts[Math.min(n, 4)] * level;
         lines += n;
         level = 1 + lines / 10;
         // powerups can clear more lines, which can set off more powerups

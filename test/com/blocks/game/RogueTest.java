@@ -56,9 +56,9 @@ public class RogueTest {
     public void previewMatchesWhatPlacingScores() {
         for (int n = 1; n <= 4; n++) {
             r = new Rogue(new Rng(1));
-            r.charms.add(Rogue.RED_SCARE);
-            r.charms.add(Rogue.BASEMENT);
-            r.charms.add(Rogue.PURIST);
+            r.charms.add(Charm.RED_SCARE);
+            r.charms.add(Charm.BASEMENT);
+            r.charms.add(Charm.PURIST);
             r.g.combo = 2;
             aim(n);
             int[] p = r.preview();
@@ -140,9 +140,9 @@ public class RogueTest {
     public void anIncredibleHitGivesASwapBack() {
         boss();
         r.swaps = 1;
-        r.charms.add(Rogue.VIOLIN);
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.MINIMALIST);
+        r.charms.add(Charm.VIOLIN);
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.MINIMALIST);
         clear(4, 1);
         assertEquals(2, r.swaps);
     }
@@ -175,9 +175,9 @@ public class RogueTest {
         boss();
         r.g.board = new int[Game.H][Game.W];
         r.g.py = 5;
-        r.raiseFloor(true);
+        r.lord.raiseFloor(true);
         int[] gem = r.g.power[Game.H - 1].clone();
-        r.raiseFloor();
+        r.lord.raiseFloor(false);
         assertArrayEquals(gem, r.g.power[Game.H - 2]);
         for (int v : r.g.power[Game.H - 1]) assertEquals(0, v);
     }
@@ -224,7 +224,7 @@ public class RogueTest {
     void aboutToTopOut() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         Game g = r.g;
         g.board = new int[Game.H][Game.W];
         for (int y = 2; y < Game.H; y++) for (int x = 0; x < Game.W - 1; x++) g.board[y][x] = 1;
@@ -290,20 +290,20 @@ public class RogueTest {
     public void pausingDoesNotResetTheJunkTimer() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
-        assertFalse(junkWithin(Rogue.FRENZY_JUNK_MS - 1000));
+        r.tick(Landlord.NOTICE_MS);
+        assertFalse(junkWithin(Landlord.FRENZY_JUNK_MS - 1000));
         r.brace();
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         assertTrue(junkWithin(1000));
     }
 
     @Test
     public void everyEvictionStartsWithAFullJunkTimer() {
         boss();
-        r.junkMs = 5;
+        r.lord.junkMs = 5;
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
-        assertEquals(Rogue.FRENZY_JUNK_MS, r.junkMs);
+        r.tick(Landlord.NOTICE_MS);
+        assertEquals(Landlord.FRENZY_JUNK_MS, r.lord.junkMs);
     }
 
     /** Sets off a bomb with an O piece at (2, py) and one block at (3, blockRow). */
@@ -347,9 +347,9 @@ public class RogueTest {
     public void pausingLateInTheCountdownStartsItOver() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS - 100);
+        r.tick(Landlord.NOTICE_MS - 100);
         r.brace();
-        assertEquals(Rogue.NOTICE_MS, r.noticeMs);
+        assertEquals(Landlord.NOTICE_MS, r.lord.noticeMs);
         r.tick(500);
         assertFalse(r.live());
     }
@@ -358,7 +358,7 @@ public class RogueTest {
     public void pausingOutsideAnEvictionStartsNoCountdown() {
         boss();
         r.brace();
-        assertEquals(Rogue.TURNS, r.mode);
+        assertEquals(Landlord.TURNS, r.lord.mode);
     }
 
     @Test
@@ -407,10 +407,10 @@ public class RogueTest {
 
     @Test
     public void onlyCharmsThatDidSomethingFire() {
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.DOUBLE_DIP);
-        assertEquals(1 << Rogue.DOUBLE_DIP, r.fired(2, 0, false));
-        assertEquals(1 << Rogue.PURIST, r.fired(4, 0, false));
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.DOUBLE_DIP);
+        assertEquals(1 << Charm.DOUBLE_DIP, r.fired(2, 0, false));
+        assertEquals(1 << Charm.PURIST, r.fired(4, 0, false));
         assertEquals(0, r.fired(1, 0, false));
     }
 
@@ -445,13 +445,13 @@ public class RogueTest {
     public void motherGivesACommonCharm() {
         r.bless(1);
         assertEquals(1, r.charms.size());
-        assertTrue(Rogue.PRICE[r.charms.get(0)] < 8);
+        assertTrue(Charm.PRICE[r.charms.get(0)] < 8);
     }
 
     @Test
     public void riskyGiftIsRareAndMakesEverythingHarder() {
         r.bless(2);
-        assertTrue(Rogue.PRICE[r.charms.get(0)] >= 8);
+        assertTrue(Charm.PRICE[r.charms.get(0)] >= 8);
         assertEquals(188, r.target());
         boss();
         assertEquals(6250, r.hp);
@@ -459,35 +459,35 @@ public class RogueTest {
 
     @Test
     public void purist() {
-        r.charms.add(Rogue.PURIST);
+        r.charms.add(Charm.PURIST);
         clear(4, 1);
         assertEquals(600, r.score);
     }
 
     @Test
     public void doubleDip() {
-        r.charms.add(Rogue.DOUBLE_DIP);
+        r.charms.add(Charm.DOUBLE_DIP);
         clear(2, 1);
         assertEquals(120, r.score);
     }
 
     @Test
     public void basementTriplesBottomRow() {
-        r.charms.add(Rogue.BASEMENT);
+        r.charms.add(Charm.BASEMENT);
         clear(1, 1);
         assertEquals(30, r.score);
     }
 
     @Test
     public void redScareCountsRed() {
-        r.charms.add(Rogue.RED_SCARE);
+        r.charms.add(Charm.RED_SCARE);
         clear(1, Rogue.RED);
         assertEquals(10 * (1 + 9), r.score);
     }
 
     @Test
     public void procrastinatorOnlyAtTheEnd() {
-        r.charms.add(Rogue.PROCRASTINATOR);
+        r.charms.add(Charm.PROCRASTINATOR);
         assertEquals(1, r.mult(1, 1, 0));
         r.piecesLeft = 5;
         assertEquals(11, r.mult(1, 1, 0));
@@ -495,19 +495,19 @@ public class RogueTest {
 
     @Test
     public void violinTriples() {
-        r.charms.add(Rogue.VIOLIN);
+        r.charms.add(Charm.VIOLIN);
         assertEquals(6, r.mult(1, 2, 0));
     }
 
     @Test
     public void minimalistCountsEmptySlots() {
-        r.charms.add(Rogue.MINIMALIST);
+        r.charms.add(Charm.MINIMALIST);
         assertEquals(9, r.mult(1, 1, 0));
     }
 
     @Test
     public void cheapskateIsCapped() {
-        r.charms.add(Rogue.CHEAPSKATE);
+        r.charms.add(Charm.CHEAPSKATE);
         r.coins = 500;
         assertEquals(7, r.mult(1, 1, 0));
     }
@@ -550,7 +550,7 @@ public class RogueTest {
         r.coins = 12;
         r.winFloor();
         claim(r);
-        assertEquals(12 + Rogue.PAYOUT + 10 + 2, r.coins);
+        assertEquals(12 + Shop.PAYOUT + 10 + 2, r.coins);
     }
 
     @Test
@@ -558,11 +558,11 @@ public class RogueTest {
         r.coins = 100;
         r.winFloor();
         claim(r);
-        int id = r.offers.get(0),
+        int id = r.shop.offers.get(0),
             before = r.coins;
         assertTrue(r.buy(0));
         assertTrue(r.has(id));
-        assertEquals(before - Rogue.PRICE[id], r.coins);
+        assertEquals(before - Charm.PRICE[id], r.coins);
     }
 
     @Test
@@ -584,7 +584,7 @@ public class RogueTest {
 
     @Test
     public void sellingGivesHalfBack() {
-        r.charms.add(Rogue.VIOLIN);
+        r.charms.add(Charm.VIOLIN);
         r.winFloor();
         claim(r);
         int before = r.coins;
@@ -650,7 +650,7 @@ public class RogueTest {
         boss();
         r.hp = Rogue.BOSS_HP / 2 + 60;
         clear(4, 1);
-        assertTrue(r.angry);
+        assertTrue(r.lord.angry);
     }
 
     @Test
@@ -675,7 +675,7 @@ public class RogueTest {
     }
 
     void strikeOut() {
-        for (int i = 0; i < Rogue.STRIKES * Rogue.RENT_PIECES; i++) dud();
+        for (int i = 0; i < Landlord.STRIKES * Landlord.RENT_PIECES; i++) dud();
     }
 
     @Test
@@ -684,14 +684,14 @@ public class RogueTest {
         int y = r.g.py;
         r.tick(600000);
         assertEquals(y, r.g.py);
-        assertEquals(Rogue.RENT_PIECES, r.rentIn);
+        assertEquals(Landlord.RENT_PIECES, r.lord.rentIn);
     }
 
     @Test
     public void eachPieceBringsRentCloser() {
         boss();
         dud();
-        assertEquals(Rogue.RENT_PIECES - 1, r.rentIn);
+        assertEquals(Landlord.RENT_PIECES - 1, r.lord.rentIn);
     }
 
     @Test
@@ -700,15 +700,15 @@ public class RogueTest {
         dud();
         clear(2, 1);
         assertEquals(Rogue.PAID, r.news);
-        assertEquals(Rogue.RENT_PIECES, r.rentIn);
-        assertEquals(0, r.strikes);
+        assertEquals(Landlord.RENT_PIECES, r.lord.rentIn);
+        assertEquals(0, r.lord.strikes);
     }
 
     @Test
     public void singlesAddUp() {
         boss();
         clear(1, 1);
-        assertEquals(1, r.rentPaid);
+        assertEquals(1, r.lord.rentPaid);
         clear(1, 1);
         assertEquals(Rogue.PAID, r.news);
     }
@@ -716,8 +716,8 @@ public class RogueTest {
     @Test
     public void missingRentIsJunkAndAStrike() {
         boss();
-        for (int i = 0; i < Rogue.RENT_PIECES; i++) dud();
-        assertEquals(1, r.strikes);
+        for (int i = 0; i < Landlord.RENT_PIECES; i++) dud();
+        assertEquals(1, r.lord.strikes);
         assertEquals(Rogue.STRIKE, r.news);
         for (int row = Game.H - 2; row < Game.H; row++) {
             int junk = 0;
@@ -731,17 +731,17 @@ public class RogueTest {
         boss();
         r.hp = Rogue.BOSS_HP / 2 + 60;
         clear(4, 1);
-        assertEquals(Rogue.ANGRY_RENT_PIECES, r.rentIn);
-        assertEquals(Rogue.ANGRY_RENT_ROWS, r.rentRows());
+        assertEquals(Landlord.ANGRY_RENT_PIECES, r.lord.rentIn);
+        assertEquals(Landlord.ANGRY_RENT_ROWS, r.rentRows());
     }
 
     @Test
     public void threeStrikesIsAnEvictionNotice() {
         boss();
         strikeOut();
-        assertEquals(Rogue.NOTICE, r.mode);
+        assertEquals(Landlord.NOTICE, r.lord.mode);
         assertFalse(r.live());
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         assertTrue(r.live());
     }
 
@@ -749,7 +749,7 @@ public class RogueTest {
     public void piecesFallDuringAnEviction() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         r.g.board = new int[Game.H][Game.W];
         r.g.py = 3;
         r.tick(400);
@@ -760,10 +760,10 @@ public class RogueTest {
     public void junkKeepsComingDuringAnEviction() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         r.g.board = new int[Game.H][Game.W];
         r.g.py = 3;
-        r.junkMs = 10;
+        r.lord.junkMs = 10;
         r.tick(20);
         assertEquals(Rogue.GARBAGE, r.g.board[19][0] + r.g.board[19][1] - Rogue.GARBAGE);
     }
@@ -772,40 +772,40 @@ public class RogueTest {
     public void survivingStunsHimAndWipesYourStrikes() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
+        r.tick(Landlord.NOTICE_MS);
         r.g.board = new int[Game.H][Game.W];
-        r.frenzyMs = 10;
+        r.lord.frenzyMs = 10;
         r.tick(20);
-        assertEquals(Rogue.TURNS, r.mode);
-        assertEquals(0, r.strikes);
-        assertEquals(Rogue.STUN_PIECES, r.stun);
-        assertEquals(1, r.evictions);
+        assertEquals(Landlord.TURNS, r.lord.mode);
+        assertEquals(0, r.lord.strikes);
+        assertEquals(Landlord.STUN_PIECES, r.lord.stun);
+        assertEquals(1, r.lord.evictions);
         dud();
-        assertEquals(Rogue.STUN_PIECES - 1, r.stun);
-        assertEquals(Rogue.RENT_PIECES, r.rentIn);
+        assertEquals(Landlord.STUN_PIECES - 1, r.lord.stun);
+        assertEquals(Landlord.RENT_PIECES, r.lord.rentIn);
     }
 
     @Test
     public void pausingAnEvictionGivesYouACountdownBack() {
         boss();
         strikeOut();
-        r.tick(Rogue.NOTICE_MS);
-        r.frenzyMs = 12000;
+        r.tick(Landlord.NOTICE_MS);
+        r.lord.frenzyMs = 12000;
         r.brace();
-        assertEquals(Rogue.NOTICE, r.mode);
-        assertEquals(12000, r.frenzyMs);
+        assertEquals(Landlord.NOTICE, r.lord.mode);
+        assertEquals(12000, r.lord.frenzyMs);
     }
 
     @Test
     public void raisingIntoTheCeilingEndsTheRun() {
         boss();
         r.g.board[0][0] = 1;
-        r.raiseFloor();
+        r.lord.raiseFloor(false);
         assertEquals(Rogue.LOST, r.phase);
     }
 
     int fightSide() {
-        return r.rooms[r.floor][0] == Rogue.FIGHT ? 0 : 1;
+        return r.map.rooms[r.floor][0] == TowerMap.FIGHT ? 0 : 1;
     }
 
     void toTheMap() {
@@ -854,32 +854,35 @@ public class RogueTest {
         toTheMap();
         assertEquals(Rogue.MAP, r.phase);
         for (int level = 1; level < Rogue.TARGET.length; level++) {
-            int a = r.rooms[level][0],
-                b = r.rooms[level][1];
-            assertTrue(a == Rogue.FIGHT || b == Rogue.FIGHT);
+            int a = r.map.rooms[level][0],
+                b = r.map.rooms[level][1];
+            assertTrue(a == TowerMap.FIGHT || b == TowerMap.FIGHT);
             assertTrue(a != b && a >= 0 && b >= 0);
         }
-        assertNotEquals(r.rooms[1][0] + r.rooms[1][1], r.rooms[2][0] + r.rooms[2][1]);
+        assertNotEquals(
+            r.map.rooms[1][0] + r.map.rooms[1][1],
+            r.map.rooms[2][0] + r.map.rooms[2][1]
+        );
     }
 
     @Test
     public void aToughFightIsBiggerAndPaysDouble() {
         toTheMap();
         int base = r.target();
-        r.roomKind = Rogue.HARD;
+        r.roomKind = TowerMap.HARD;
         assertEquals(Math.round(base * Rogue.HARD_SCALE), r.target());
         r.coins = 0;
         r.piecesLeft = 0;
         r.winFloor();
         claim(r);
-        assertEquals(Rogue.PAYOUT * 2, r.coins);
+        assertEquals(Shop.PAYOUT * 2, r.coins);
     }
 
     @Test
     public void restGivesAHeartThenMovesOn() {
         toTheMap();
-        r.rooms[1][0] = Rogue.REST;
-        r.rooms[1][1] = Rogue.FIGHT;
+        r.map.rooms[1][0] = TowerMap.REST;
+        r.map.rooms[1][1] = TowerMap.FIGHT;
         r.hearts = 2;
         assertTrue(r.choose(0));
         assertEquals(3, r.hearts);
@@ -893,7 +896,7 @@ public class RogueTest {
     @Test
     public void restWithFullHeartsGivesSomethingElse() {
         toTheMap();
-        r.rooms[1][0] = Rogue.REST;
+        r.map.rooms[1][0] = TowerMap.REST;
         r.bag().clear();
         r.choose(0);
         assertEquals(Rogue.MAX_HEARTS, r.hearts);
@@ -903,10 +906,10 @@ public class RogueTest {
     @Test
     public void skippingToTheLandlordStartsHim() {
         toTheMap();
-        r.rooms[1][0] = Rogue.MYSTERY;
+        r.map.rooms[1][0] = TowerMap.MYSTERY;
         r.choose(0);
         r.proceed();
-        r.rooms[2][0] = Rogue.REST;
+        r.map.rooms[2][0] = TowerMap.REST;
         r.choose(0);
         r.proceed();
         assertTrue(r.boss());
@@ -918,18 +921,18 @@ public class RogueTest {
         for (int seed = 0; seed < 30; seed++) {
             r = new Rogue(new Rng(seed));
             toTheMap();
-            r.rooms[1][0] = Rogue.MYSTERY;
+            r.map.rooms[1][0] = TowerMap.MYSTERY;
             int coins = r.coins;
             r.choose(0);
-            assertTrue(r.note.length() > 0);
+            assertTrue(r.map.note.length() > 0);
             assertTrue(r.coins > coins || r.bag().size() > 0 || r.charms.size() > 0);
         }
     }
 
     void rentIsMissed() {
-        r.rentIn = 1;
-        r.rentPaid = 0;
-        r.bossTurn(0);
+        r.lord.rentIn = 1;
+        r.lord.rentPaid = 0;
+        r.lord.turn(0);
     }
 
     Rogue landlordWith(int hearts) {
@@ -943,31 +946,31 @@ public class RogueTest {
     @Test
     public void twoHeartsBuyAFourthStrike() {
         r = landlordWith(2);
-        assertTrue(r.cushion);
+        assertTrue(r.lord.cushion);
         assertEquals(4, r.maxStrikes());
         for (int i = 0; i < 3; i++) {
-            r.rentIn = 1;
-            r.bossTurn(0);
-            assertEquals(i + 1, r.strikes);
-            assertEquals(Rogue.TURNS, r.mode);
+            r.lord.rentIn = 1;
+            r.lord.turn(0);
+            assertEquals(i + 1, r.lord.strikes);
+            assertEquals(Landlord.TURNS, r.lord.mode);
         }
 
-        r.rentIn = 1;
-        r.bossTurn(0);
-        assertEquals(4, r.strikes);
-        assertEquals(Rogue.NOTICE, r.mode);
+        r.lord.rentIn = 1;
+        r.lord.turn(0);
+        assertEquals(4, r.lord.strikes);
+        assertEquals(Landlord.NOTICE, r.lord.mode);
     }
 
     @Test
     public void oneHeartGetsNoExtraStrike() {
         r = landlordWith(1);
-        assertFalse(r.cushion);
+        assertFalse(r.lord.cushion);
         assertEquals(3, r.maxStrikes());
         for (int i = 0; i < 3; i++) {
-            r.rentIn = 1;
-            r.bossTurn(0);
+            r.lord.rentIn = 1;
+            r.lord.turn(0);
         }
-        assertEquals(Rogue.NOTICE, r.mode);
+        assertEquals(Landlord.NOTICE, r.lord.mode);
     }
 
     /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */

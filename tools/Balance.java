@@ -98,7 +98,7 @@ public class Balance {
         Game g = r.g;
         List<double[]> cur = options(g, g.type);
         double[] best = pick(cur, noise);
-        if (r.swaps > 0 && !(r.boss() && r.mode != Rogue.TURNS)) {
+        if (r.swaps > 0 && !(r.boss() && r.lord.mode != Landlord.TURNS)) {
             List<double[]> alt = options(g, g.next);
             double[] other = pick(alt, noise);
             if (best == null || (other != null && other[2] > best[2] + 1.5)) {
@@ -160,18 +160,18 @@ public class Balance {
         RANDOM = 2;
     // smart buying order: what a thoughtful player grabs first
     static final int[] WISH = {
-        Rogue.VIOLIN,
-        Rogue.PURIST,
-        Rogue.DOUBLE_DIP,
-        Rogue.MINIMALIST,
-        Rogue.CHEAPSKATE,
-        Rogue.PROCRASTINATOR,
-        Rogue.BASEMENT,
-        Rogue.RED_SCARE,
-        Rogue.NOISE_COMPLAINT,
-        Rogue.RENT_CONTROL,
-        Rogue.MASTER_KEY,
-        Rogue.LOOPHOLE,
+        Charm.VIOLIN,
+        Charm.PURIST,
+        Charm.DOUBLE_DIP,
+        Charm.MINIMALIST,
+        Charm.CHEAPSKATE,
+        Charm.PROCRASTINATOR,
+        Charm.BASEMENT,
+        Charm.RED_SCARE,
+        Charm.NOISE_COMPLAINT,
+        Charm.RENT_CONTROL,
+        Charm.MASTER_KEY,
+        Charm.LOOPHOLE,
     };
 
     static void shop(Rogue r, int policy) {
@@ -182,10 +182,10 @@ public class Balance {
             if (r.charms.size() < Rogue.SLOTS) {
                 int bestSlot = -1,
                     bestRank = 99;
-                for (int i = 0; i < r.offers.size(); i++) {
-                    int id = r.offers.get(i);
-                    if (Rogue.PRICE[id] > r.coins) continue;
-                    if (id >= Rogue.REGULAR && lordOnly != id) continue;
+                for (int i = 0; i < r.shop.offers.size(); i++) {
+                    int id = r.shop.offers.get(i);
+                    if (Charm.PRICE[id] > r.coins) continue;
+                    if (id >= Charm.REGULAR && lordOnly != id) continue;
                     int rank =
                         policy == RANDOM ? dice.nextInt(50) : Arrays.binarySearch(new int[0], 0);
                     if (policy == SMART) {
@@ -201,7 +201,7 @@ public class Balance {
             }
         }
         // an upgrade, onto the shape that shows up most: the I piece for clears, otherwise anywhere
-        if (r.shopUpgrade >= 0 && r.coins >= Rogue.UP_PRICE && r.buyUpgrade()) {
+        if (r.shop.shopUpgrade >= 0 && r.coins >= Upgrade.PRICE && r.buyUpgrade()) {
             int[] order = { 0, 6, 1, 2, 3, 4, 5 };
             for (int s : order) if (r.upgrade(s)) break;
             if (r.phase == Rogue.PICK) r.cancelBuy();
@@ -240,9 +240,21 @@ public class Balance {
     static double noise = 0.0;
     static boolean hardy = false;
 
+    /** Game draws its own pieces from a private generator: seed it so a whole run can be replayed. */
+    static void seedGame(Game g, long seed) {
+        try {
+            java.lang.reflect.Field f = Game.class.getDeclaredField("rng");
+            f.setAccessible(true);
+            ((Random) f.get(g)).setSeed(seed);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     static void playRun(Stats st, long seed) {
         Rogue r = new Rogue(new Rng(seed));
-        r.castSeed =
+        seedGame(r.g, seed ^ 0x5DEECE66DL);
+        r.cast.seed =
             forceFolk == -2 ? 0 : forceFolk >= 0 ? seedFor(forceFolk) : dice.nextLong() | 1L;
         if (gift) r.bless(0);
         if (startCharm >= 0) r.charms.add(startCharm);
@@ -255,11 +267,11 @@ public class Balance {
             int ph = r.phase;
             if (ph == Rogue.PLAY) {
                 if (r.boss()) {
-                    if (r.mode == Rogue.NOTICE) {
+                    if (r.lord.mode == Landlord.NOTICE) {
                         r.tick(100);
                         continue;
                     }
-                    if (r.mode != Rogue.TURNS) {
+                    if (r.lord.mode != Landlord.TURNS) {
                         // pieces fall by themselves: a player needs about this long per piece
                         for (int t = 0; t < 8 && r.phase == Rogue.PLAY; t++) r.tick(100);
                         if (r.phase != Rogue.PLAY) continue;
@@ -270,19 +282,19 @@ public class Balance {
                     if (r.phase == Rogue.PLAY) break;
                 }
             } else if (ph == Rogue.PICK) {
-                if (r.buying) r.cancelBuy();
+                if (r.shop.buying) r.cancelBuy();
                 else pickUpgrade(r);
             } else if (ph == Rogue.SHOP) {
                 int f = r.floor;
                 shop(r, policy);
                 r.next();
             } else if (ph == Rogue.MAP) {
-                if (r.note.length() > 0) {
+                if (r.map.note.length() > 0) {
                     r.proceed();
                     continue;
                 }
-                int a = r.rooms[r.floor][0],
-                    b = r.rooms[r.floor][1];
+                int a = r.map.rooms[r.floor][0],
+                    b = r.map.rooms[r.floor][1];
                 int side = a < 0 ? 1 : b < 0 ? 0 : prefer(a) >= prefer(b) ? 0 : 1;
                 r.choose(side);
             } else if (ph == Rogue.RETRY) {
@@ -297,7 +309,7 @@ public class Balance {
         if (r.boss()) {
             st.reachedBoss++;
             st.bossHpLeft += r.phase == Rogue.WON ? 0 : r.hp;
-            st.bossEvictions += r.evictions;
+            st.bossEvictions += r.lord.evictions;
         }
         if (r.phase == Rogue.WON) st.wonRuns++;
         st.diedOn[Math.min(4, r.floor)] += r.phase == Rogue.LOST ? 1 : 0;
@@ -310,13 +322,13 @@ public class Balance {
 
     static int prefer(int kind) {
         // fights are the way forward; rests heal. A bot that likes hearts when it is low.
-        return kind == Rogue.HARD && hardy
+        return kind == TowerMap.HARD && hardy
             ? 5
-            : kind == Rogue.REST
+            : kind == TowerMap.REST
               ? 3
-              : kind == Rogue.FIGHT
+              : kind == TowerMap.FIGHT
                 ? 2
-                : kind == Rogue.MYSTERY
+                : kind == TowerMap.MYSTERY
                   ? 1
                   : 0;
     }
@@ -347,7 +359,7 @@ public class Balance {
             if (won) st.slack[f] += r.piecesLeft;
             int fk = r.folk();
             if (fk >= 0) {
-                if (r.roomKind == Rogue.HARD) {
+                if (r.roomKind == TowerMap.HARD) {
                     st.folkTough[fk]++;
                     if (won) st.folkToughWins[fk]++;
                 } else {
@@ -355,7 +367,7 @@ public class Balance {
                     if (won) st.folkWins[fk]++;
                 }
             }
-            if (r.roomKind == Rogue.HARD) {
+            if (r.roomKind == TowerMap.HARD) {
                 st.roomHard[0]++;
                 if (won) st.roomHardWins[0]++;
             }
@@ -403,7 +415,7 @@ public class Balance {
                 noise +
                 "  shop " +
                 policy +
-                (startCharm >= 0 ? "  start charm " + Rogue.NAME[startCharm] : "")
+                (startCharm >= 0 ? "  start charm " + Charm.NAME[startCharm] : "")
         );
         System.out.println(
             "reached the Landlord " +

@@ -101,6 +101,14 @@ public class Shots {
         r.g.events = 0;
     }
 
+    static void seedGame(Game g, long s) throws Exception {
+        java.lang.reflect.Field f = Game.class.getDeclaredField("rng");
+        f.setAccessible(true);
+        ((java.util.Random) f.get(g)).setSeed(s);
+        g.reset();
+        g.events = 0;
+    }
+
     static void fixedBoard(Game g) {
         g.board = new int[20][10];
         for (int y = 14; y < 20; y++) for (int x = 0; x < 10; x++) if (
@@ -120,13 +128,32 @@ public class Shots {
         boot();
         v.rng.setSeed(1);
         snap("home");
+        // ---- classic ----
+        v.start();
+        seedGame(v.g, 21);
+        frames(250);
+        snap("classic-play");
+        v.paused = true;
+        frames(10);
+        snap("classic-pause");
+        v.paused = false;
+        v.g.board = new int[20][10];
+        for (int y = 8; y < 20; y++) for (int x = 0; x < 10; x++) if (x != 4) v.g.board[y][x] =
+            1 + ((x + y) % 7);
+        frames(30);
+        snap("classic-danger");
+        v.g.over = true;
+        frames(200);
+        snap("classic-over");
+        v.goHome();
+        frames(30);
         // ---- Tower ----
         tap(v.towerBtn);
         frames(60);
         TowerScreen w = v.tower;
         w.rng.setSeed(1);
         w.run = new Rogue(new Rng(5));
-        w.run.castSeed = folkSeed(0, Folk.BOYG);
+        w.run.cast.seed = folkSeed(0, Folk.BOYG);
         seed(w.run, 11);
         w.mother = true;
         frames(30);
@@ -175,9 +202,9 @@ public class Shots {
         frames(40);
         snap("tower-lost");
         w.run = new Rogue(new Rng(6));
-        w.run.castSeed = folkSeed(2, Folk.WEBB);
+        w.run.cast.seed = folkSeed(2, Folk.WEBB);
         w.run.floor = 2;
-        w.run.roomKind = Rogue.HARD;
+        w.run.roomKind = TowerMap.HARD;
         w.run.startFloor();
         seed(w.run, 12);
         w.intro = true;
@@ -200,11 +227,11 @@ public class Shots {
         frames(60);
         fixedBoard(w.run.g);
         w.run.hp = 3300;
-        w.run.strikes = 2;
+        w.run.lord.strikes = 2;
         frames(10);
         snap("tower-boss-play");
-        w.run.mode = Rogue.NOTICE;
-        w.run.noticeMs = 1500;
+        w.run.lord.mode = Landlord.NOTICE;
+        w.run.lord.noticeMs = 1500;
         frames(30);
         snap("tower-boss-notice");
         w.run.hp = 0;
