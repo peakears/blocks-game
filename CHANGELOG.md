@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/peakears/crescendo-tower/compare/v0.6.0...v0.7.0) (2026-12-19)
+
+
+### Features
+
+* a character with a small twist on each floor ([#69](https://github.com/peakears/crescendo-tower/issues/69)) ([31c6046](https://github.com/peakears/crescendo-tower/commit/31c6046d495287174c48dc49ff531c5942d7db91))
+* tabbed shop (charms, upgrade, shapes) ([#66](https://github.com/peakears/crescendo-tower/issues/66)) ([61fd588](https://github.com/peakears/crescendo-tower/commit/61fd58861de077eae997512360348cecce531994))
+
 ## [0.6.0](https://github.com/peakears/crescendo-tower/compare/v0.5.0...v0.6.0) (2026-12-18)
 
 
