@@ -153,7 +153,7 @@ public class Shots {
         TowerScreen w = v.tower;
         w.rng.setSeed(1);
         w.run = new Rogue(new Rng(5));
-        w.run.castSeed = folkSeed(0, Folk.BOYG);
+        w.run.cast.seed = folkSeed(0, Folk.BOYG);
         seed(w.run, 11);
         w.mother = true;
         frames(30);
@@ -202,9 +202,9 @@ public class Shots {
         frames(40);
         snap("tower-lost");
         w.run = new Rogue(new Rng(6));
-        w.run.castSeed = folkSeed(2, Folk.WEBB);
+        w.run.cast.seed = folkSeed(2, Folk.WEBB);
         w.run.floor = 2;
-        w.run.roomKind = Rogue.HARD;
+        w.run.roomKind = TowerMap.HARD;
         w.run.startFloor();
         seed(w.run, 12);
         w.intro = true;

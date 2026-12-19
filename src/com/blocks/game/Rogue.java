@@ -135,114 +135,27 @@ public class Rogue implements Run {
     public boolean undoUsed;
 
     // The tower: each level between the first and the Landlord offers two rooms.
-    public static final int FIGHT = 0,
-        HARD = 1,
-        REST = 2,
-        MYSTERY = 3,
-        MAX_HEARTS = 3;
+    public static final int MAX_HEARTS = 3;
     static final float HARD_SCALE = 1.25f;
-    /** Rooms on each level, left and right. -1 where there's no choice. */
-    public final int[][] rooms = new int[TARGET.length][2];
-    /** The room taken on each level so far, or -1. */
-    public final int[] took = new int[TARGET.length];
-    /** What the current floor is: FIGHT or HARD. */
-    public int roomKind = FIGHT;
+    /** The rooms of the tower, and what a rest or mystery room just did. */
+    public final TowerMap map = new TowerMap(this);
+    /** What the current floor is: TowerMap.FIGHT or TowerMap.HARD. */
+    public int roomKind = TowerMap.FIGHT;
     public int hearts = MAX_HEARTS;
-    /** What a rest or mystery room just did, shown until the player moves on. */
-    public String note = "";
     public String lostWhy = "";
     final Rng rng;
 
     public Rogue(Rng rng) {
         this.rng = rng;
-        for (int[] row : rooms) Arrays.fill(row, -1);
-        Arrays.fill(took, -1);
-        rooms[0][0] = FIGHT;
         startFloor();
     }
 
-    /** Lays out the rest of the tower the first time it's needed, so it's decided once. */
-    private void buildTower() {
-        if (rooms[1][0] >= 0) return;
-        ArrayList<Integer> extras = new ArrayList<Integer>();
-        extras.add(HARD);
-        extras.add(REST);
-        extras.add(MYSTERY);
-        Collections.shuffle(extras, rng);
-        for (int level = 1; level < rooms.length; level++) {
-            int side = rng.nextInt(2);
-            rooms[level][side] = FIGHT;
-            rooms[level][1 - side] = extras.get(level - 1);
-        }
-    }
-
-    /** What a room promises, for the tower screen. */
-    public static String hint(int kind) {
-        if (kind == FIGHT) return "Fight";
-        if (kind == HARD) return "Tough fight \u00b7 double coins";
-        if (kind == REST) return "Rest \u00b7 +1 heart";
-        return "Mystery \u00b7 ???";
-    }
-
-    public static String icon(int kind) {
-        return kind == FIGHT
-            ? "\ud83d\udc7a"
-            : kind == HARD
-              ? "\ud83d\udc79"
-              : kind == REST
-                ? "\ud83d\udecf"
-                : "\u2753";
-    }
-
-    /** Picks a room on the level you're about to climb to. */
     public boolean choose(int side) {
-        if (
-            phase != MAP || note.length() > 0 || side < 0 || side > 1 || rooms[floor][side] < 0
-        ) return false;
-        int kind = rooms[floor][side];
-        took[floor] = kind;
-        if (kind == FIGHT || kind == HARD) {
-            roomKind = kind;
-            startFloor();
-        } else if (kind == REST) {
-            if (hearts < MAX_HEARTS) {
-                hearts++;
-                note = "You put your feet up. +1 heart.";
-            } else if (bag().size() < BAG_SIZE) {
-                bag().add(rng.nextInt(POWER_NAME.length));
-                note = "Hearts are full, so someone left you a powerup.";
-            } else {
-                coins += 8;
-                note = "Hearts and bag are full. You found 8 coins in the couch.";
-            }
-        } else mystery();
-        return true;
+        return map.choose(side);
     }
 
-    private void mystery() {
-        int roll = rng.nextInt(3);
-        ArrayList<Integer> pool = new ArrayList<Integer>();
-        for (int i = 0; i < Charm.REGULAR; i++) if (!has(i)) pool.add(i);
-        if (roll == 1 && bag().size() < BAG_SIZE) {
-            int id = rng.nextInt(POWER_NAME.length);
-            bag().add(id);
-            note = "A stranger hands you a " + POWER_NAME[id] + ".";
-        } else if (roll == 2 && charms.size() < SLOTS && !pool.isEmpty()) {
-            int id = pool.get(rng.nextInt(pool.size()));
-            charms.add(id);
-            note = "Grandma presses a charm into your hand: " + Charm.NAME[id] + ".";
-        } else {
-            coins += 12;
-            note = "You find 12 coins behind the radiator.";
-        }
-    }
-
-    /** After a rest or mystery room: on to the next level. */
     public void proceed() {
-        if (phase != MAP || note.length() == 0) return;
-        note = "";
-        floor++;
-        if (boss()) startFloor();
+        map.proceed();
     }
 
     /** After failing a floor with hearts left: the same floor again. */
@@ -274,11 +187,11 @@ public class Rogue implements Run {
         m.put("coins", coins);
         Map<String, Object> tw = new LinkedHashMap<String, Object>();
         tw.put("hearts", hearts);
-        tw.put("castSeed", castSeed);
-        tw.put("armour", armour);
-        tw.put("folkTick", folkTick);
+        tw.put("castSeed", cast.seed);
+        tw.put("armour", cast.armour);
+        tw.put("folkTick", cast.tick);
         List<Object> rs = new ArrayList<Object>();
-        for (int[] row : rooms) {
+        for (int[] row : map.rooms) {
             List<Integer> pair = new ArrayList<Integer>();
             pair.add(row[0]);
             pair.add(row[1]);
@@ -286,10 +199,10 @@ public class Rogue implements Run {
         }
         tw.put("rooms", rs);
         List<Integer> tk = new ArrayList<Integer>();
-        for (int k : took) tk.add(k);
+        for (int k : map.took) tk.add(k);
         tw.put("took", tk);
         tw.put("roomKind", roomKind);
-        tw.put("note", note);
+        tw.put("note", map.note);
         List<String> po = new ArrayList<String>();
         for (int id : shop.pickOffers) po.add(Upgrade.ID[id]);
         tw.put("pickOffers", po);
@@ -340,21 +253,24 @@ public class Rogue implements Run {
         r.coins = Save.Read.num(m, "coins", 0);
         Map<String, Object> tw = section(m, "tower");
         r.hearts = Math.max(1, Math.min(MAX_HEARTS, Save.Read.num(tw, "hearts", MAX_HEARTS)));
-        r.castSeed = Save.Read.big(tw, "castSeed", 0);
-        r.armour = Math.max(0, Save.Read.num(tw, "armour", 0));
-        r.folkTick = Math.max(0, Save.Read.num(tw, "folkTick", 0));
+        r.cast.seed = Save.Read.big(tw, "castSeed", 0);
+        r.cast.armour = Math.max(0, Save.Read.num(tw, "armour", 0));
+        r.cast.tick = Math.max(0, Save.Read.num(tw, "folkTick", 0));
         List<?> rs = Save.Read.list(tw, "rooms");
-        for (int i = 0; i < rs.size() && i < r.rooms.length; i++) for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < rs.size() && i < r.map.rooms.length; i++) for (int s = 0; s < 2; s++) {
             int kind = ((Number) ((List<?>) rs.get(i)).get(s)).intValue();
-            r.rooms[i][s] = kind >= -1 && kind <= MYSTERY ? kind : -1;
+            r.map.rooms[i][s] = kind >= -1 && kind <= TowerMap.MYSTERY ? kind : -1;
         }
         List<?> tk = Save.Read.list(tw, "took");
-        for (int i = 0; i < tk.size() && i < r.took.length; i++) r.took[i] = (
+        for (int i = 0; i < tk.size() && i < r.map.took.length; i++) r.map.took[i] = (
             (Number) tk.get(i)
         ).intValue();
-        r.roomKind = Save.Read.num(tw, "roomKind", FIGHT) == HARD ? HARD : FIGHT;
-        r.g.repeatEvery = r.folk() == Folk.HUMMER ? (r.tough() ? 2 : 3) : 0;
-        r.note = Save.Read.str(tw, "note", "");
+        r.roomKind =
+            Save.Read.num(tw, "roomKind", TowerMap.FIGHT) == TowerMap.HARD
+                ? TowerMap.HARD
+                : TowerMap.FIGHT;
+        r.cast.beforeFloor();
+        r.map.note = Save.Read.str(tw, "note", "");
         List<?> po = Save.Read.list(tw, "pickOffers");
         for (int i = 0; i < 2; i++) r.shop.pickOffers[i] =
             i < po.size() ? Math.max(0, Arrays.asList(Upgrade.ID).indexOf(po.get(i))) : i;
@@ -369,7 +285,7 @@ public class Rogue implements Run {
             r.phase == MAP &&
             (r.floor < 1 ||
                 r.floor >= TARGET.length ||
-                r.rooms[r.floor][0] + r.rooms[r.floor][1] < 0)
+                r.map.rooms[r.floor][0] + r.map.rooms[r.floor][1] < 0)
         ) throw new IllegalArgumentException("no rooms to choose from");
         ids(CHARM_ID, m, "charms", r.charms);
         ids(CHARM_ID, m, "offers", r.shop.offers);
@@ -445,7 +361,7 @@ public class Rogue implements Run {
     public int target() {
         return boss()
             ? maxHp()
-            : Math.round(TARGET[floor] * scale * (roomKind == HARD ? HARD_SCALE : 1));
+            : Math.round(TARGET[floor] * scale * (roomKind == TowerMap.HARD ? HARD_SCALE : 1));
     }
 
     float scale = 1;
@@ -497,35 +413,28 @@ public class Rogue implements Run {
         return "Best: floor " + (floor + 1) + ", " + score + " / " + target();
     }
 
-    /** Seeds who is on each floor. Zero means no characters, which is what old saves get. */
-    public long castSeed;
-    /** Clears left that Sir Resting's armour halves. */
-    public int armour;
-    /** Pieces placed on this floor, for the characters that act every few pieces. */
-    public int folkTick;
+    /** Who is on each floor, and what they do. */
+    public final Cast cast = new Cast(this);
 
-    /** The character on this floor, or -1. */
     public int folk() {
-        return boss() ? -1 : Folk.at(castSeed, floor);
+        return cast.folk();
     }
 
+    /** A tough fight: the harder version of a floor. */
     boolean tough() {
-        return roomKind == HARD;
+        return roomKind == TowerMap.HARD;
     }
 
-    /** The Boyg hides what is coming. */
     public boolean fog() {
-        return folk() == Folk.BOYG && phase == PLAY;
+        return cast.fog();
     }
 
-    /** On a tough fight the Boyg hides where a piece will land too. */
     public boolean hideLanding() {
-        return fog() && tough();
+        return cast.hideLanding();
     }
 
-    /** The Mimic shows the wrong NEXT piece once (twice on a tough fight). */
     public boolean liar() {
-        return folk() == Folk.MIMIC && (g.pieces == 6 || (tough() && g.pieces == 12));
+        return cast.liar();
     }
 
     void startFloor() {
@@ -539,55 +448,10 @@ public class Rogue implements Run {
         lord.reset(boss(), hearts);
         g.minLevel = 0;
         g.look = boss() ? 0 : 2;
-        int f = folk();
-        g.repeatEvery = f == Folk.HUMMER ? (tough() ? 2 : 3) : 0;
+        cast.beforeFloor();
         g.reset();
         g.events = 0;
-        folkTick = 0;
-        armour = f == Folk.KNIGHT ? (tough() ? 5 : 3) : 0;
-        if (f == Folk.TROLL) {
-            int col = 4 + rng.nextInt(2);
-            for (int i = 0; i < (tough() ? 5 : 3); i++) g.board[Game.H - 1 - i][col] = GARBAGE;
-        }
-        if (f == Folk.WEBB) for (int i = 0; i < (tough() ? 3 : 2); i++) {
-            int[] row = new int[Game.W];
-            Arrays.fill(row, GARBAGE);
-            row[rng.nextInt(Game.W)] = 0;
-            g.board[Game.H - 1 - i] = row;
-        }
-    }
-
-    /** What a clear scores once the character on this floor has had their say. */
-    int folkPoints(int lines, int points) {
-        int f = folk();
-        if (f == Folk.BARD && lines == 1) return points / (tough() ? 4 : 2);
-        if (f == Folk.KNIGHT && armour > 0) {
-            armour--;
-            return points / 2;
-        }
-        return points;
-    }
-
-    /** Characters that act every few pieces. */
-    void folkTurn() {
-        int f = folk();
-        folkTick++;
-        int every = tough() ? 4 : 6;
-        if (folkTick % every != 0) return;
-        if (f == Folk.RAT && coins > 1) {
-            coins--;
-            news |= NIBBLED;
-        } else if (f == Folk.MOULDER) {
-            ArrayList<int[]> squares = new ArrayList<int[]>();
-            for (int y = 0; y < Game.H; y++) for (int x = 0; x < Game.W; x++) {
-                int v = g.board[y][x];
-                if (v != 0 && v != GARBAGE) squares.add(new int[] { x, y });
-            }
-            if (squares.isEmpty()) return;
-            int[] q = squares.get(rng.nextInt(squares.size()));
-            g.board[q[1]][q[0]] = GARBAGE;
-            news |= BUTTONED;
-        }
+        cast.startFloor();
     }
 
     boolean gemRoll() {
@@ -703,7 +567,7 @@ public class Rogue implements Run {
             if (boss() && junk > 0) junkCleared(junk);
             lastPoints =
                 BASE[n] * (bottom && has(Charm.BASEMENT) ? 3 : 1) + Upgrade.BLAST_POINTS * g.blown;
-            if (!boss()) lastPoints = folkPoints(n, lastPoints);
+            if (!boss()) lastPoints = cast.points(n, lastPoints);
             lastMult = mult(n, g.combo, red) + Upgrade.MULT * g.multCleared;
             coins += Upgrade.COINS * g.goldCleared;
             if (boss()) lord.stun += Upgrade.FREE * g.freezeCleared;
@@ -733,7 +597,7 @@ public class Rogue implements Run {
             );
             return;
         }
-        folkTurn();
+        cast.turn();
         piecesLeft--;
         if (score >= target()) winFloor();
         else if (g.over) lose("You topped out");
@@ -797,7 +661,7 @@ public class Rogue implements Run {
             startFloor();
             return;
         }
-        buildTower();
+        map.build();
         phase = MAP;
     }
 

@@ -299,8 +299,10 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "armour bag bestLines bestMove broom castSeed charms coins counted floor folkTick g hearts hp lastFired lastMult lastPoints lord lostWhy news note phase piecesLeft rng roomKind rooms scale score shop skipped swaps took totalLines undoUsed"
+            "bag bestLines bestMove broom cast charms coins counted floor g hearts hp lastFired lastMult lastPoints lord lostWhy map news phase piecesLeft rng roomKind scale score shop skipped swaps totalLines undoUsed"
         );
+        fields(Cast.class, "armour r seed tick");
+        fields(TowerMap.class, "note r rooms took");
         fields(
             Shop.class,
             "buying interest offers payout pickChosen pickOffers r rerollCost shopUpgrade"
@@ -323,17 +325,17 @@ public class SaveTest {
         claim(r);
         r.next();
         r.hearts = 2;
-        r.rooms[1][0] = Rogue.REST;
-        r.rooms[1][1] = Rogue.FIGHT;
+        r.map.rooms[1][0] = TowerMap.REST;
+        r.map.rooms[1][1] = TowerMap.FIGHT;
         r.choose(0);
         Rogue back = roundTrip(r);
         assertEquals(Rogue.MAP, back.phase);
         assertEquals(1, back.floor);
         assertEquals(3, back.hearts);
-        assertEquals(r.note, back.note);
-        assertArrayEquals(r.rooms[1], back.rooms[1]);
-        assertArrayEquals(r.rooms[2], back.rooms[2]);
-        assertArrayEquals(r.took, back.took);
+        assertEquals(r.map.note, back.map.note);
+        assertArrayEquals(r.map.rooms[1], back.map.rooms[1]);
+        assertArrayEquals(r.map.rooms[2], back.map.rooms[2]);
+        assertArrayEquals(r.map.took, back.map.took);
         back.proceed();
         assertEquals(2, back.floor);
     }
@@ -358,7 +360,7 @@ public class SaveTest {
         assertFalse(old.contains("\"tower\":{"));
         Rogue back = (Rogue) Save.decode(old, Rogue.class).run;
         assertEquals(Rogue.MAX_HEARTS, back.hearts);
-        assertEquals(Rogue.FIGHT, back.rooms[0][0]);
+        assertEquals(TowerMap.FIGHT, back.map.rooms[0][0]);
     }
 
     /** The first floor always pays an upgrade; take one so the test can carry on to the shop. */

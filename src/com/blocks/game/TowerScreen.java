@@ -90,7 +90,7 @@ class TowerScreen extends RunScreen<Rogue> {
     @Override
     Rogue newRun() {
         Rogue run = new Rogue(new Rng(new Random().nextLong()));
-        run.castSeed = new Random().nextLong() | 1L;
+        run.cast.seed = new Random().nextLong() | 1L;
         run.startFloor();
         return run;
     }
@@ -174,8 +174,8 @@ class TowerScreen extends RunScreen<Rogue> {
             (run.lord.cushion ? 1 : 0) +
             run.hearts * 13 +
             run.roomKind * 3 +
-            run.note.length();
-        for (int k : run.took) f = f * 31 + k;
+            run.map.note.length();
+        for (int k : run.map.took) f = f * 31 + k;
         f = f * 31 + run.score;
         return f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
     }
@@ -434,7 +434,7 @@ class TowerScreen extends RunScreen<Rogue> {
     }
 
     void mapTap(float x, float y) {
-        if (run.note.length() > 0) {
+        if (run.map.note.length() > 0) {
             if (hit(nextBtn, x, y)) {
                 run.proceed();
                 intro = run.boss() || run.folk() >= 0;
@@ -1330,7 +1330,7 @@ class TowerScreen extends RunScreen<Rogue> {
             t = v.padTop;
         text(
             c,
-            run.note.length() > 0 ? "TOWER" : "CHOOSE A ROOM",
+            run.map.note.length() > 0 ? "TOWER" : "CHOOSE A ROOM",
             w * .4f,
             t + 12 * u,
             6.4f * u,
@@ -1356,8 +1356,8 @@ class TowerScreen extends RunScreen<Rogue> {
             p.setColor(cleared ? 0xff080a10 : current ? 0xff1e1b4b : 0xff151c2e);
             c.drawRoundRect(r, 4 * u, 4 * u, p);
             if (cleared) {
-                int kind = run.took[level] < 0 ? Rogue.FIGHT : run.took[level];
-                text(c, Rogue.icon(kind), left + 12 * u, y + 19 * u, 9 * u, 0x55ffffff);
+                int kind = run.map.took[level] < 0 ? TowerMap.FIGHT : run.map.took[level];
+                text(c, TowerMap.icon(kind), left + 12 * u, y + 19 * u, 9 * u, 0x55ffffff);
                 text(
                     c,
                     "Floor " + (level + 1) + " \u00b7 cleared",
@@ -1376,29 +1376,29 @@ class TowerScreen extends RunScreen<Rogue> {
                         left + 3 * u + side * (rw + 3 * u) + rw,
                         y + band - 6 * u
                     );
-                    int kind = run.rooms[level][side];
-                    boolean live = run.note.length() == 0;
+                    int kind = run.map.rooms[level][side];
+                    boolean live = run.map.note.length() == 0;
                     p.setColor(
                         !live
                             ? 0xff151c2e
-                            : kind == Rogue.HARD
+                            : kind == TowerMap.HARD
                               ? 0xff4c0519
-                              : kind == Rogue.REST
+                              : kind == TowerMap.REST
                                 ? 0xff052e2b
-                                : kind == Rogue.MYSTERY
+                                : kind == TowerMap.MYSTERY
                                   ? 0xff2e1065
                                   : 0xff1e293b
                     );
                     c.drawRoundRect(b, 3 * u, 3 * u, p);
                     text(
                         c,
-                        Rogue.icon(kind),
+                        TowerMap.icon(kind),
                         b.centerX(),
                         b.top + 10 * u,
                         8 * u,
                         live ? 0xffffffff : 0x55ffffff
                     );
-                    String[] lines = Rogue.hint(kind).split(" \u00b7 ");
+                    String[] lines = TowerMap.hint(kind).split(" \u00b7 ");
                     for (int i = 0; i < lines.length; i++) text(
                         c,
                         lines[i],
@@ -1422,11 +1422,11 @@ class TowerScreen extends RunScreen<Rogue> {
         r.set(left - 3 * u, y, right + 3 * u, y + 3 * u);
         c.drawRect(r, p);
         text(c, run.coins + " coins", w / 2, y + 12 * u, 4.6f * u, 0xfffacc15);
-        if (run.note.length() > 0) {
+        if (run.map.note.length() > 0) {
             p.setColor(0xff0b0f19);
             r.set(left, top + band * 1.2f, right, top + band * 3.6f);
             c.drawRoundRect(r, 4 * u, 4 * u, p);
-            String say = run.note;
+            String say = run.map.note;
             int cut = say.length() > 30 ? say.lastIndexOf(' ', 30) : -1;
             float ny = top + band * 2.4f;
             if (cut < 0) text(c, say, w / 2, ny, 4.4f * u, 0xffe2e8f0);

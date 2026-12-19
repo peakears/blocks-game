@@ -805,7 +805,7 @@ public class RogueTest {
     }
 
     int fightSide() {
-        return r.rooms[r.floor][0] == Rogue.FIGHT ? 0 : 1;
+        return r.map.rooms[r.floor][0] == TowerMap.FIGHT ? 0 : 1;
     }
 
     void toTheMap() {
@@ -854,19 +854,22 @@ public class RogueTest {
         toTheMap();
         assertEquals(Rogue.MAP, r.phase);
         for (int level = 1; level < Rogue.TARGET.length; level++) {
-            int a = r.rooms[level][0],
-                b = r.rooms[level][1];
-            assertTrue(a == Rogue.FIGHT || b == Rogue.FIGHT);
+            int a = r.map.rooms[level][0],
+                b = r.map.rooms[level][1];
+            assertTrue(a == TowerMap.FIGHT || b == TowerMap.FIGHT);
             assertTrue(a != b && a >= 0 && b >= 0);
         }
-        assertNotEquals(r.rooms[1][0] + r.rooms[1][1], r.rooms[2][0] + r.rooms[2][1]);
+        assertNotEquals(
+            r.map.rooms[1][0] + r.map.rooms[1][1],
+            r.map.rooms[2][0] + r.map.rooms[2][1]
+        );
     }
 
     @Test
     public void aToughFightIsBiggerAndPaysDouble() {
         toTheMap();
         int base = r.target();
-        r.roomKind = Rogue.HARD;
+        r.roomKind = TowerMap.HARD;
         assertEquals(Math.round(base * Rogue.HARD_SCALE), r.target());
         r.coins = 0;
         r.piecesLeft = 0;
@@ -878,8 +881,8 @@ public class RogueTest {
     @Test
     public void restGivesAHeartThenMovesOn() {
         toTheMap();
-        r.rooms[1][0] = Rogue.REST;
-        r.rooms[1][1] = Rogue.FIGHT;
+        r.map.rooms[1][0] = TowerMap.REST;
+        r.map.rooms[1][1] = TowerMap.FIGHT;
         r.hearts = 2;
         assertTrue(r.choose(0));
         assertEquals(3, r.hearts);
@@ -893,7 +896,7 @@ public class RogueTest {
     @Test
     public void restWithFullHeartsGivesSomethingElse() {
         toTheMap();
-        r.rooms[1][0] = Rogue.REST;
+        r.map.rooms[1][0] = TowerMap.REST;
         r.bag().clear();
         r.choose(0);
         assertEquals(Rogue.MAX_HEARTS, r.hearts);
@@ -903,10 +906,10 @@ public class RogueTest {
     @Test
     public void skippingToTheLandlordStartsHim() {
         toTheMap();
-        r.rooms[1][0] = Rogue.MYSTERY;
+        r.map.rooms[1][0] = TowerMap.MYSTERY;
         r.choose(0);
         r.proceed();
-        r.rooms[2][0] = Rogue.REST;
+        r.map.rooms[2][0] = TowerMap.REST;
         r.choose(0);
         r.proceed();
         assertTrue(r.boss());
@@ -918,10 +921,10 @@ public class RogueTest {
         for (int seed = 0; seed < 30; seed++) {
             r = new Rogue(new Rng(seed));
             toTheMap();
-            r.rooms[1][0] = Rogue.MYSTERY;
+            r.map.rooms[1][0] = TowerMap.MYSTERY;
             int coins = r.coins;
             r.choose(0);
-            assertTrue(r.note.length() > 0);
+            assertTrue(r.map.note.length() > 0);
             assertTrue(r.coins > coins || r.bag().size() > 0 || r.charms.size() > 0);
         }
     }

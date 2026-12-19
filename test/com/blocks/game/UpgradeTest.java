@@ -128,7 +128,7 @@ public class UpgradeTest {
         for (int seed = 0; seed < 20; seed++) {
             Rogue r = new Rogue(new Rng(seed));
             r.floor = 1;
-            r.roomKind = Rogue.HARD;
+            r.roomKind = TowerMap.HARD;
             r.startFloor();
             r.winFloor();
             assertEquals(Rogue.PICK, r.phase);
@@ -274,7 +274,7 @@ public class UpgradeTest {
         r.buyUpgrade();
         r.upgrade(6);
         r.next();
-        r.choose(r.rooms[1][0] == Rogue.FIGHT ? 0 : 1);
+        r.choose(r.map.rooms[1][0] == TowerMap.FIGHT ? 0 : 1);
         r.winFloor();
         assertTrue(r.shop.shopUpgrade >= 0);
     }

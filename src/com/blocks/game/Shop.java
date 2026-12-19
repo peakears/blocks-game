@@ -33,13 +33,15 @@ public final class Shop {
     /** A floor was won: pay out, stock the shelves, and say whether an upgrade reward comes first. */
     boolean open() {
         interest = Math.min(5, r.coins / 5);
-        payout = (PAYOUT + r.piecesLeft / 3) * (r.roomKind == Rogue.HARD ? 2 : 1);
+        payout = (PAYOUT + r.piecesLeft / 3) * (r.roomKind == TowerMap.HARD ? 2 : 1);
         r.coins += payout + interest;
         rerollCost = START_REROLL;
         shopUpgrade = 0;
         stock();
         // the first floor and every tough fight always give one; a normal fight sometimes does
-        if (r.floor == 0 || r.roomKind == Rogue.HARD || r.rng.nextFloat() < Upgrade.EXTRA_CHANCE) {
+        if (
+            r.floor == 0 || r.roomKind == TowerMap.HARD || r.rng.nextFloat() < Upgrade.EXTRA_CHANCE
+        ) {
             int first = r.rng.nextInt(Upgrade.ID.length),
                 second = (first + 1 + r.rng.nextInt(Upgrade.ID.length - 1)) % Upgrade.ID.length;
             pickOffers[0] = first;

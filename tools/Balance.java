@@ -254,7 +254,7 @@ public class Balance {
     static void playRun(Stats st, long seed) {
         Rogue r = new Rogue(new Rng(seed));
         seedGame(r.g, seed ^ 0x5DEECE66DL);
-        r.castSeed =
+        r.cast.seed =
             forceFolk == -2 ? 0 : forceFolk >= 0 ? seedFor(forceFolk) : dice.nextLong() | 1L;
         if (gift) r.bless(0);
         if (startCharm >= 0) r.charms.add(startCharm);
@@ -289,12 +289,12 @@ public class Balance {
                 shop(r, policy);
                 r.next();
             } else if (ph == Rogue.MAP) {
-                if (r.note.length() > 0) {
+                if (r.map.note.length() > 0) {
                     r.proceed();
                     continue;
                 }
-                int a = r.rooms[r.floor][0],
-                    b = r.rooms[r.floor][1];
+                int a = r.map.rooms[r.floor][0],
+                    b = r.map.rooms[r.floor][1];
                 int side = a < 0 ? 1 : b < 0 ? 0 : prefer(a) >= prefer(b) ? 0 : 1;
                 r.choose(side);
             } else if (ph == Rogue.RETRY) {
@@ -322,13 +322,13 @@ public class Balance {
 
     static int prefer(int kind) {
         // fights are the way forward; rests heal. A bot that likes hearts when it is low.
-        return kind == Rogue.HARD && hardy
+        return kind == TowerMap.HARD && hardy
             ? 5
-            : kind == Rogue.REST
+            : kind == TowerMap.REST
               ? 3
-              : kind == Rogue.FIGHT
+              : kind == TowerMap.FIGHT
                 ? 2
-                : kind == Rogue.MYSTERY
+                : kind == TowerMap.MYSTERY
                   ? 1
                   : 0;
     }
@@ -359,7 +359,7 @@ public class Balance {
             if (won) st.slack[f] += r.piecesLeft;
             int fk = r.folk();
             if (fk >= 0) {
-                if (r.roomKind == Rogue.HARD) {
+                if (r.roomKind == TowerMap.HARD) {
                     st.folkTough[fk]++;
                     if (won) st.folkToughWins[fk]++;
                 } else {
@@ -367,7 +367,7 @@ public class Balance {
                     if (won) st.folkWins[fk]++;
                 }
             }
-            if (r.roomKind == Rogue.HARD) {
+            if (r.roomKind == TowerMap.HARD) {
                 st.roomHard[0]++;
                 if (won) st.roomHardWins[0]++;
             }
