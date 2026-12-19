@@ -240,8 +240,20 @@ public class Balance {
     static double noise = 0.0;
     static boolean hardy = false;
 
+    /** Game draws its own pieces from a private generator: seed it so a whole run can be replayed. */
+    static void seedGame(Game g, long seed) {
+        try {
+            java.lang.reflect.Field f = Game.class.getDeclaredField("rng");
+            f.setAccessible(true);
+            ((Random) f.get(g)).setSeed(seed);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     static void playRun(Stats st, long seed) {
         Rogue r = new Rogue(new Rng(seed));
+        seedGame(r.g, seed ^ 0x5DEECE66DL);
         r.castSeed =
             forceFolk == -2 ? 0 : forceFolk >= 0 ? seedFor(forceFolk) : dice.nextLong() | 1L;
         if (gift) r.bless(0);
