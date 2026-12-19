@@ -124,7 +124,7 @@ class TowerScreen extends RunScreen<Rogue> {
     void resumed() {
         // after seenPhase and savedAs, so a run that ends here is recorded and its save cleared
         run.settle();
-        paidFloor = run.phase == Rogue.SHOP || run.buying ? run.floor : -1;
+        paidFloor = run.phase == Rogue.SHOP || run.shop.buying ? run.floor : -1;
         paused = !mother && run.phase != Rogue.LOST;
         run.brace();
     }
@@ -414,7 +414,7 @@ class TowerScreen extends RunScreen<Rogue> {
     }
 
     void pickTap(float x, float y) {
-        if (run.pickChosen < 0) {
+        if (run.shop.pickChosen < 0) {
             for (int i = 0; i < 2; i++) if (hit(offerCards[i], x, y) && run.pick(i)) {
                 fx.sound(Feedback.ROTATE);
                 return;
@@ -422,8 +422,8 @@ class TowerScreen extends RunScreen<Rogue> {
             return;
         }
         if (hit(rerollBtn, x, y)) {
-            if (run.buying) run.cancelBuy();
-            else run.pickChosen = -1;
+            if (run.shop.buying) run.cancelBuy();
+            else run.shop.pickChosen = -1;
             return;
         }
         for (int s = 0; s < 7; s++) if (hit(shapeBtns[s], x, y) && run.upgrade(s)) {
@@ -463,7 +463,7 @@ class TowerScreen extends RunScreen<Rogue> {
             sellArmed = -1;
             return;
         }
-        if (shopTab == 0) for (int i = 0; i < run.offers.size(); i++) if (
+        if (shopTab == 0) for (int i = 0; i < run.shop.offers.size(); i++) if (
             hit(offerCards[i], x, y)
         ) {
             if (run.buy(i)) {
@@ -1102,7 +1102,7 @@ class TowerScreen extends RunScreen<Rogue> {
                     block(c, ox + sq[k][0] * ns, oy + sq[k][1] * ns, ns, GameView.COL[type]);
                     if (g.upgrades[type][k] != 0) text(
                         c,
-                        Rogue.UP_ICON[g.upgrades[type][k] - 1],
+                        Upgrade.ICON[g.upgrades[type][k] - 1],
                         ox + (sq[k][0] + .5f) * ns,
                         oy + (sq[k][1] + .85f) * ns,
                         ns * .8f,
@@ -1140,7 +1140,7 @@ class TowerScreen extends RunScreen<Rogue> {
             int up = g.sock[y][x];
             if (up > 0 && g.board[y][x] != 0) text(
                 c,
-                Rogue.UP_ICON[up - 1],
+                Upgrade.ICON[up - 1],
                 bx + (x + .5f) * cell,
                 by + (y + .78f) * cell,
                 cell * .62f,
@@ -1209,7 +1209,7 @@ class TowerScreen extends RunScreen<Rogue> {
                 c.drawRoundRect(r, cell * .2f, cell * .2f, p);
                 text(
                     c,
-                    Rogue.UP_ICON[up - 1],
+                    Upgrade.ICON[up - 1],
                     bx + (gx + .5f) * cell,
                     by + (gyy + .78f) * cell,
                     cell * .62f,
@@ -1219,7 +1219,7 @@ class TowerScreen extends RunScreen<Rogue> {
         }
         for (int i = 0; i < 4; i++) if (run.phase == Rogue.PLAY && g.upgrades[g.type][i] != 0) text(
             c,
-            Rogue.UP_ICON[g.upgrades[g.type][i] - 1],
+            Upgrade.ICON[g.upgrades[g.type][i] - 1],
             bx + (g.px + pieceSquares[i][0] + .5f) * cell,
             by + (g.py + pieceSquares[i][1] + .78f) * cell,
             cell * .62f,
@@ -1449,32 +1449,18 @@ class TowerScreen extends RunScreen<Rogue> {
         float w = v.getWidth(),
             t = v.padTop;
         text(c, "UPGRADE", w / 2, t + 15 * u, 10 * u, 0xffffffff);
-        if (run.pickChosen < 0) {
+        if (run.shop.pickChosen < 0) {
             text(c, "Pick one", w / 2, t + 24 * u, 4.4f * u, 0xff94a3b8);
             for (int i = 0; i < 2; i++) {
-                int id = run.pickOffers[i];
+                int id = run.shop.pickOffers[i];
                 RectF b = offerCards[i];
                 p.setColor(0xff1e1b4b);
                 c.drawRoundRect(b, 5 * u, 5 * u, p);
+                text(c, Upgrade.ICON[id], b.left + 14 * u, b.centerY() + 4 * u, 11 * u, 0xffffffff);
+                text(c, Upgrade.NAME[id], b.centerX() + 8 * u, b.top + 8.5f * u, 6 * u, 0xffffffff);
                 text(
                     c,
-                    Rogue.UP_ICON[id],
-                    b.left + 14 * u,
-                    b.centerY() + 4 * u,
-                    11 * u,
-                    0xffffffff
-                );
-                text(
-                    c,
-                    Rogue.UP_NAME[id],
-                    b.centerX() + 8 * u,
-                    b.top + 8.5f * u,
-                    6 * u,
-                    0xffffffff
-                );
-                text(
-                    c,
-                    Rogue.UP_DESC[id],
+                    Upgrade.DESC[id],
                     b.centerX() + 8 * u,
                     b.top + 14.5f * u,
                     3.3f * u,
@@ -1491,10 +1477,10 @@ class TowerScreen extends RunScreen<Rogue> {
             );
             return;
         }
-        int id = run.pickOffers[run.pickChosen];
+        int id = run.shop.pickOffers[run.shop.pickChosen];
         text(
             c,
-            Rogue.UP_ICON[id] + "  " + Rogue.UP_NAME[id],
+            Upgrade.ICON[id] + "  " + Upgrade.NAME[id],
             w / 2,
             t + 26 * u,
             6.4f * u,
@@ -1502,9 +1488,9 @@ class TowerScreen extends RunScreen<Rogue> {
         );
         text(
             c,
-            run.buying
-                ? Rogue.UP_DESC[id] + " \u00b7 " + Rogue.UP_PRICE + " coins"
-                : Rogue.UP_DESC[id],
+            run.shop.buying
+                ? Upgrade.DESC[id] + " \u00b7 " + Upgrade.PRICE + " coins"
+                : Upgrade.DESC[id],
             w / 2,
             t + 33 * u,
             3.6f * u,
@@ -1552,7 +1538,7 @@ class TowerScreen extends RunScreen<Rogue> {
                 int up = run.g.upgrades[s][k];
                 if (up != 0) text(
                     c,
-                    Rogue.UP_ICON[up - 1],
+                    Upgrade.ICON[up - 1],
                     sx + ns / 2,
                     sy + ns * .82f,
                     ns * .75f,
@@ -1568,8 +1554,8 @@ class TowerScreen extends RunScreen<Rogue> {
         float w = v.getWidth(),
             t = v.padTop;
         text(c, "SHOP", w / 2, t + 15 * u, 10 * u, 0xffffffff);
-        String earned = "+" + run.payout + " for the floor";
-        if (run.interest > 0) earned += "   +" + run.interest + " interest";
+        String earned = "+" + run.shop.payout + " for the floor";
+        if (run.shop.interest > 0) earned += "   +" + run.shop.interest + " interest";
         text(c, earned, w / 2, t + 22.5f * u, 3.4f * u, 0xff94a3b8);
 
         text(c, run.coins + " coins", w / 2, t + 30.5f * u, 5.4f * u, 0xfffacc15);
@@ -1581,7 +1567,7 @@ class TowerScreen extends RunScreen<Rogue> {
             c.drawRoundRect(b, 3.5f * u, 3.5f * u, p);
             text(
                 c,
-                SHOP_TABS[i] + (i == 1 && run.shopUpgrade >= 0 ? " \u2022" : ""),
+                SHOP_TABS[i] + (i == 1 && run.shop.shopUpgrade >= 0 ? " \u2022" : ""),
                 b.centerX(),
                 b.centerY() + 1.3f * u,
                 3.6f * u,
@@ -1593,8 +1579,8 @@ class TowerScreen extends RunScreen<Rogue> {
         text(c, about[1], w / 2, t + 58 * u, 3.1f * u, 0xff94a3b8);
         if (shopTab == 1) drawShopUpgrade(c, w, t);
         else if (shopTab == 2) drawShopShapes(c, w, t);
-        for (int i = 0; shopTab == 0 && i < run.offers.size(); i++) {
-            int id = run.offers.get(i);
+        for (int i = 0; shopTab == 0 && i < run.shop.offers.size(); i++) {
+            int id = run.shop.offers.get(i);
             RectF b = offerCards[i];
             boolean can = run.coins >= Charm.PRICE[id] && run.charms.size() < Rogue.SLOTS;
             p.setColor(can ? (Charm.landlord(id) ? 0xff3b0d14 : 0xff1e1b4b) : 0xff151c2e);
@@ -1646,31 +1632,31 @@ class TowerScreen extends RunScreen<Rogue> {
         button(
             c,
             rerollBtn,
-            "Reroll  " + run.reroll,
+            "Reroll  " + run.shop.rerollCost,
             0xff1e293b,
-            run.coins >= run.reroll ? 0xffe2e8f0 : 0xff64748b
+            run.coins >= run.shop.rerollCost ? 0xffe2e8f0 : 0xff64748b
         );
         button(c, nextBtn, run.floor == 2 ? "Boss floor" : "Climb", 0xff4338ca, 0xffffffff);
     }
 
     void drawShopUpgrade(Canvas c, float w, float t) {
         RectF b = upgradeCard;
-        if (run.shopUpgrade >= 0) {
-            int id = run.shopUpgrade;
-            boolean can = run.coins >= Rogue.UP_PRICE;
+        if (run.shop.shopUpgrade >= 0) {
+            int id = run.shop.shopUpgrade;
+            boolean can = run.coins >= Upgrade.PRICE;
             p.setColor(can ? 0xff1c2d4a : 0xff151c2e);
             c.drawRoundRect(b, 5 * u, 5 * u, p);
             text(
                 c,
-                Rogue.UP_ICON[id],
+                Upgrade.ICON[id],
                 b.left + 12 * u,
                 b.centerY() + 4 * u,
                 10 * u,
                 can ? 0xffffffff : 0x66ffffff
             );
             float mid = b.centerX() + 7 * u;
-            text(c, Rogue.UP_NAME[id], mid, b.top + 8 * u, 5.6f * u, can ? 0xffffffff : 0xff64748b);
-            String say = Rogue.UP_LONG[id];
+            text(c, Upgrade.NAME[id], mid, b.top + 8 * u, 5.6f * u, can ? 0xffffffff : 0xff64748b);
+            String say = Upgrade.LONG[id];
             int cut = say.length() > 34 ? say.lastIndexOf(' ', 34) : -1;
             if (cut < 0) text(c, say, mid, b.top + 13.5f * u, 3.1f * u, 0xffcbd5e1);
             else {
@@ -1685,7 +1671,7 @@ class TowerScreen extends RunScreen<Rogue> {
             }
             text(
                 c,
-                Rogue.UP_PRICE + " coins \u00b7 tap to buy",
+                Upgrade.PRICE + " coins \u00b7 tap to buy",
                 mid,
                 b.bottom - 2.2f * u,
                 3.3f * u,
@@ -1749,7 +1735,7 @@ class TowerScreen extends RunScreen<Rogue> {
                     n++;
                     text(
                         c,
-                        Rogue.UP_ICON[up - 1],
+                        Upgrade.ICON[up - 1],
                         ox + (sq[k][0] + .5f) * ns,
                         oy + (sq[k][1] + .85f) * ns,
                         ns * .8f,
@@ -1759,11 +1745,11 @@ class TowerScreen extends RunScreen<Rogue> {
             }
             text(
                 c,
-                n + " / " + Rogue.MAX_PER_SHAPE,
+                n + " / " + Upgrade.MAX_PER_SHAPE,
                 cx,
                 top + 28 * u,
                 3.2f * u,
-                n == Rogue.MAX_PER_SHAPE ? 0xfffacc15 : 0xff94a3b8
+                n == Upgrade.MAX_PER_SHAPE ? 0xfffacc15 : 0xff94a3b8
             );
         }
     }

@@ -550,7 +550,7 @@ public class RogueTest {
         r.coins = 12;
         r.winFloor();
         claim(r);
-        assertEquals(12 + Rogue.PAYOUT + 10 + 2, r.coins);
+        assertEquals(12 + Shop.PAYOUT + 10 + 2, r.coins);
     }
 
     @Test
@@ -558,7 +558,7 @@ public class RogueTest {
         r.coins = 100;
         r.winFloor();
         claim(r);
-        int id = r.offers.get(0),
+        int id = r.shop.offers.get(0),
             before = r.coins;
         assertTrue(r.buy(0));
         assertTrue(r.has(id));
@@ -872,7 +872,7 @@ public class RogueTest {
         r.piecesLeft = 0;
         r.winFloor();
         claim(r);
-        assertEquals(Rogue.PAYOUT * 2, r.coins);
+        assertEquals(Shop.PAYOUT * 2, r.coins);
     }
 
     @Test

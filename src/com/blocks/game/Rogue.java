@@ -24,16 +24,15 @@ public class Rogue implements Run {
         NIBBLED = 16,
         BUTTONED = 32;
     static final int[] BASE = { 0, 10, 30, 60, 120 };
-    static final int SLOTS = 5,
-        START_REROLL = 2,
-        PAYOUT = 8;
+    static final int SLOTS = 5;
     static final int RED = 5,
         GARBAGE = 8;
 
     public final Game g = new Game();
     public final ArrayList<Integer> charms = new ArrayList<Integer>();
-    public final ArrayList<Integer> offers = new ArrayList<Integer>();
-    public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
+    /** What is for sale between floors, and the upgrade rewards. */
+    public final Shop shop = new Shop(this);
+    public int phase, floor, coins, score, piecesLeft, hp;
     public int lastPoints, lastMult, lastFired, bestMove, bestLines;
     /** The Landlord's half of the fight. */
     public final Landlord lord = new Landlord(this);
@@ -134,37 +133,6 @@ public class Rogue implements Run {
     }
 
     public boolean undoUsed;
-
-    // Piece upgrades: a square on one of your shapes that does something when it's cleared.
-    // The ids are Game.UP_* minus one.
-    static final String[] UP_ID = { "bomb", "freeze", "gold", "mult" };
-    public static final String[] UP_NAME = { "Bomb", "Freeze", "Gold", "Mult" };
-    public static final String[] UP_ICON = { "\uD83D\uDCA3", "\u2744", "\uD83E\uDE99", "\u26A1" };
-    public static final String[] UP_DESC = {
-        "Blows up the squares around it",
-        "2 free pieces (stops the rent clock)",
-        "+5 coins",
-        "+3 mult",
-    };
-    public static final String[] UP_LONG = {
-        "When this square clears, it blows up the squares around it.",
-        "When this square clears, you get 2 free pieces. Against the Landlord, the rent clock stops.",
-        "When this square clears, you earn 5 coins.",
-        "When this square clears, that clear scores +3 mult.",
-    };
-    static final int MAX_PER_SHAPE = 2,
-        UP_COINS = 5,
-        BLAST_POINTS = 5,
-        UP_MULT = 3,
-        UP_FREE = 2;
-    static final float EXTRA_UPGRADE_CHANCE = .3f;
-    /** The two upgrades on offer, and which one the player has picked so far (-1: none). */
-    public final int[] pickOffers = new int[2];
-    public int pickChosen = -1;
-    /** The upgrade for sale this shop visit (-1: none, or already bought), and whether a purchase is mid-way. */
-    public int shopUpgrade = -1;
-    public boolean buying;
-    public static final int UP_PRICE = 8;
 
     // The tower: each level between the first and the Landlord offers two rooms.
     public static final int FIGHT = 0,
@@ -323,14 +291,14 @@ public class Rogue implements Run {
         tw.put("roomKind", roomKind);
         tw.put("note", note);
         List<String> po = new ArrayList<String>();
-        for (int id : pickOffers) po.add(UP_ID[id]);
+        for (int id : shop.pickOffers) po.add(Upgrade.ID[id]);
         tw.put("pickOffers", po);
-        tw.put("pickChosen", pickChosen);
-        tw.put("shopUpgrade", shopUpgrade < 0 ? "none" : UP_ID[shopUpgrade]);
-        tw.put("buying", buying);
+        tw.put("pickChosen", shop.pickChosen);
+        tw.put("shopUpgrade", shop.shopUpgrade < 0 ? "none" : Upgrade.ID[shop.shopUpgrade]);
+        tw.put("buying", shop.buying);
         m.put("tower", tw);
         m.put("charms", names(CHARM_ID, charms));
-        m.put("offers", names(CHARM_ID, offers));
+        m.put("offers", names(CHARM_ID, shop.offers));
         m.put("swaps", swaps);
         m.put("broom", broom);
         m.put("powerups", names(POWER_ID, bag()));
@@ -344,9 +312,9 @@ public class Rogue implements Run {
         lord.write(b);
         m.put("boss", b);
         Map<String, Object> s = new LinkedHashMap<String, Object>();
-        s.put("reroll", reroll);
-        s.put("payout", payout);
-        s.put("interest", interest);
+        s.put("reroll", shop.rerollCost);
+        s.put("payout", shop.payout);
+        s.put("interest", shop.interest);
         m.put("shop", s);
         Map<String, Object> t = new LinkedHashMap<String, Object>();
         t.put("bestMove", bestMove);
@@ -388,12 +356,15 @@ public class Rogue implements Run {
         r.g.repeatEvery = r.folk() == Folk.HUMMER ? (r.tough() ? 2 : 3) : 0;
         r.note = Save.Read.str(tw, "note", "");
         List<?> po = Save.Read.list(tw, "pickOffers");
-        for (int i = 0; i < 2; i++) r.pickOffers[i] =
-            i < po.size() ? Math.max(0, Arrays.asList(UP_ID).indexOf(po.get(i))) : i;
-        r.pickChosen = Save.Read.num(tw, "pickChosen", -1);
-        if (r.pickChosen < -1 || r.pickChosen > 1) r.pickChosen = -1;
-        r.shopUpgrade = Arrays.asList(UP_ID).indexOf(Save.Read.str(tw, "shopUpgrade", "none"));
-        r.buying = Save.Read.bool(tw, "buying", false) && r.phase == PICK && r.pickChosen >= 0;
+        for (int i = 0; i < 2; i++) r.shop.pickOffers[i] =
+            i < po.size() ? Math.max(0, Arrays.asList(Upgrade.ID).indexOf(po.get(i))) : i;
+        r.shop.pickChosen = Save.Read.num(tw, "pickChosen", -1);
+        if (r.shop.pickChosen < -1 || r.shop.pickChosen > 1) r.shop.pickChosen = -1;
+        r.shop.shopUpgrade = Arrays.asList(Upgrade.ID).indexOf(
+            Save.Read.str(tw, "shopUpgrade", "none")
+        );
+        r.shop.buying =
+            Save.Read.bool(tw, "buying", false) && r.phase == PICK && r.shop.pickChosen >= 0;
         if (
             r.phase == MAP &&
             (r.floor < 1 ||
@@ -401,7 +372,7 @@ public class Rogue implements Run {
                 r.rooms[r.floor][0] + r.rooms[r.floor][1] < 0)
         ) throw new IllegalArgumentException("no rooms to choose from");
         ids(CHARM_ID, m, "charms", r.charms);
-        ids(CHARM_ID, m, "offers", r.offers);
+        ids(CHARM_ID, m, "offers", r.shop.offers);
         r.swaps = Save.Read.num(m, "swaps", MAX_SWAPS);
         r.broom = Save.Read.num(m, "broom", 0);
         ids(POWER_ID, m, "powerups", r.bag());
@@ -413,9 +384,9 @@ public class Rogue implements Run {
         r.hp = Save.Read.num(b, "hp", r.maxHp());
         r.lord.read(b);
         Map<String, Object> s = section(m, "shop");
-        r.reroll = Save.Read.num(s, "reroll", START_REROLL);
-        r.payout = Save.Read.num(s, "payout", 0);
-        r.interest = Save.Read.num(s, "interest", 0);
+        r.shop.rerollCost = Save.Read.num(s, "reroll", Shop.START_REROLL);
+        r.shop.payout = Save.Read.num(s, "payout", 0);
+        r.shop.interest = Save.Read.num(s, "interest", 0);
         Map<String, Object> t = section(m, "stats");
         r.bestMove = Save.Read.num(t, "bestMove", 0);
         r.bestLines = Save.Read.num(t, "bestLines", 0);
@@ -730,12 +701,13 @@ public class Rogue implements Run {
                 if (junky) junk++;
             }
             if (boss() && junk > 0) junkCleared(junk);
-            lastPoints = BASE[n] * (bottom && has(Charm.BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
+            lastPoints =
+                BASE[n] * (bottom && has(Charm.BASEMENT) ? 3 : 1) + Upgrade.BLAST_POINTS * g.blown;
             if (!boss()) lastPoints = folkPoints(n, lastPoints);
-            lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
-            coins += UP_COINS * g.goldCleared;
-            if (boss()) lord.stun += UP_FREE * g.freezeCleared;
-            else piecesLeft += UP_FREE * g.freezeCleared;
+            lastMult = mult(n, g.combo, red) + Upgrade.MULT * g.multCleared;
+            coins += Upgrade.COINS * g.goldCleared;
+            if (boss()) lord.stun += Upgrade.FREE * g.freezeCleared;
+            else piecesLeft += Upgrade.FREE * g.freezeCleared;
             lastFired = fired(n, red, bottom);
             int gained = lastPoints * lastMult;
             if (boss()) gained = lord.gain(gained);
@@ -781,116 +753,41 @@ public class Rogue implements Run {
     }
 
     void winFloor() {
-        interest = Math.min(5, coins / 5);
-        payout = (PAYOUT + piecesLeft / 3) * (roomKind == HARD ? 2 : 1);
-        coins += payout + interest;
-        reroll = START_REROLL;
-        shopUpgrade = 0;
-        stock();
-        // the first floor and every tough fight always give one; a normal fight sometimes does
-        if (floor == 0 || roomKind == HARD || rng.nextFloat() < EXTRA_UPGRADE_CHANCE) {
-            int first = rng.nextInt(UP_ID.length),
-                second = (first + 1 + rng.nextInt(UP_ID.length - 1)) % UP_ID.length;
-            pickOffers[0] = first;
-            pickOffers[1] = second;
-            pickChosen = -1;
-            phase = PICK;
-        } else phase = SHOP;
+        phase = shop.open() ? PICK : SHOP;
     }
 
-    /** First step of a reward: which of the two upgrades. */
+    // ---- the shop, which has its own class ----
+
     public boolean pick(int i) {
-        if (phase != PICK || i < 0 || i > 1) return false;
-        pickChosen = i;
-        return true;
+        return shop.pick(i);
     }
 
-    /** Starts buying the shop's upgrade: on to choosing a shape, and nothing is paid until then. */
     public boolean buyUpgrade() {
-        if (phase != SHOP || shopUpgrade < 0 || coins < UP_PRICE) return false;
-        boolean room = false;
-        for (int s = 0; s < 7; s++) room |= canUpgrade(s);
-        if (!room) return false;
-        buying = true;
-        pickOffers[0] = pickOffers[1] = shopUpgrade;
-        pickChosen = 0;
-        phase = PICK;
-        return true;
+        return shop.buyUpgrade();
     }
 
     public void cancelBuy() {
-        if (phase != PICK || !buying) return;
-        buying = false;
-        pickChosen = -1;
-        phase = SHOP;
+        shop.cancelBuy();
     }
 
-    /** Can this shape take another upgrade? */
     public boolean canUpgrade(int shape) {
-        int n = 0;
-        for (int v : g.upgrades[shape]) if (v != 0) n++;
-        return n < MAX_PER_SHAPE;
+        return shop.canUpgrade(shape);
     }
 
-    /** Second step: which shape gets it. The square is chosen at random. */
     public boolean upgrade(int shape) {
-        if (
-            phase != PICK || pickChosen < 0 || shape < 0 || shape > 6 || !canUpgrade(shape)
-        ) return false;
-        ArrayList<Integer> free = new ArrayList<Integer>();
-        for (int i = 0; i < 4; i++) if (g.upgrades[shape][i] == 0) free.add(i);
-        g.upgrades[shape][free.get(rng.nextInt(free.size()))] = pickOffers[pickChosen] + 1;
-        if (buying) {
-            coins -= UP_PRICE;
-            shopUpgrade = -1;
-            buying = false;
-        }
-        pickChosen = -1;
-        phase = SHOP;
-        return true;
-    }
-
-    void stock() {
-        offers.clear();
-        ArrayList<Integer> pool = new ArrayList<Integer>(),
-            landlord = new ArrayList<Integer>();
-        for (int i = 0; i < Charm.NAME.length; i++) if (!has(i)) (Charm.landlord(i)
-            ? landlord
-            : pool
-        ).add(i);
-        Collections.shuffle(pool, rng);
-        Collections.shuffle(landlord, rng);
-        // the shop before the Landlord sells two charms made for him, and one ordinary one
-        boolean preBoss = floor + 1 == TARGET.length;
-        int boss = preBoss ? Math.min(2, landlord.size()) : 0;
-        for (int i = 0; i < boss; i++) offers.add(landlord.get(i));
-        for (int i = 0; i < Math.min(3 - boss, pool.size()); i++) offers.add(pool.get(i));
-        // one upgrade a visit: rerolling changes which, but can't bring a bought one back
-        if (shopUpgrade >= 0) shopUpgrade = rng.nextInt(UP_ID.length);
+        return shop.upgrade(shape);
     }
 
     public boolean buy(int slot) {
-        if (phase != SHOP || slot < 0 || slot >= offers.size()) return false;
-        int id = offers.get(slot);
-        if (charms.size() >= SLOTS || coins < Charm.PRICE[id]) return false;
-        coins -= Charm.PRICE[id];
-        charms.add(id);
-        offers.remove(slot);
-        return true;
+        return shop.buy(slot);
     }
 
     public boolean sell(int slot) {
-        if (phase != SHOP || slot < 0 || slot >= charms.size()) return false;
-        coins += Charm.PRICE[charms.remove(slot)] / 2;
-        return true;
+        return shop.sell(slot);
     }
 
     public boolean reroll() {
-        if (phase != SHOP || coins < reroll) return false;
-        coins -= reroll;
-        reroll++;
-        stock();
-        return true;
+        return shop.reroll();
     }
 
     public void next() {

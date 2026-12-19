@@ -38,7 +38,7 @@ public class UpgradeTest {
         r.g.upgrades[0][0] = Game.UP_BOMB;
         r.drop();
         assertEquals(1, r.g.blown);
-        assertEquals(10 + Rogue.BLAST_POINTS, r.lastPoints);
+        assertEquals(10 + Upgrade.BLAST_POINTS, r.lastPoints);
         // the square beside the bomb went, and the one two rows up stayed and dropped a row
         assertEquals(0, r.g.board[19][2]);
         assertEquals(3, r.g.board[18][2]);
@@ -63,7 +63,7 @@ public class UpgradeTest {
         r.g.upgrades[0][1] = Game.UP_GOLD;
         int before = r.coins;
         r.drop();
-        assertEquals(before + Rogue.UP_COINS, r.coins);
+        assertEquals(before + Upgrade.COINS, r.coins);
     }
 
     @Test
@@ -73,7 +73,7 @@ public class UpgradeTest {
         hot.g.upgrades[0][1] = Game.UP_MULT;
         plain.drop();
         hot.drop();
-        assertEquals(plain.lastMult + Rogue.UP_MULT, hot.lastMult);
+        assertEquals(plain.lastMult + Upgrade.MULT, hot.lastMult);
     }
 
     @Test
@@ -82,7 +82,7 @@ public class UpgradeTest {
         r.g.upgrades[0][3] = Game.UP_FREEZE;
         int before = r.piecesLeft;
         r.drop();
-        assertEquals(before + Rogue.UP_FREE - 1, r.piecesLeft);
+        assertEquals(before + Upgrade.FREE - 1, r.piecesLeft);
     }
 
     @Test
@@ -100,7 +100,7 @@ public class UpgradeTest {
         r.g.upgrades[0][3] = Game.UP_FREEZE;
         r.drop();
         // two pieces' worth of rent clock were held, and the one just placed used one up
-        assertEquals(Rogue.UP_FREE - 1, r.lord.stun);
+        assertEquals(Upgrade.FREE - 1, r.lord.stun);
     }
 
     @Test
@@ -119,7 +119,7 @@ public class UpgradeTest {
             Rogue r = new Rogue(new Rng(seed));
             r.winFloor();
             assertEquals(Rogue.PICK, r.phase);
-            assertNotEquals(r.pickOffers[0], r.pickOffers[1]);
+            assertNotEquals(r.shop.pickOffers[0], r.shop.pickOffers[1]);
         }
     }
 
@@ -157,14 +157,14 @@ public class UpgradeTest {
         assertTrue(r.upgrade(4));
         assertEquals(Rogue.SHOP, r.phase);
         int n = 0;
-        for (int v : r.g.upgrades[4]) if (v == r.pickOffers[1] + 1) n++;
+        for (int v : r.g.upgrades[4]) if (v == r.shop.pickOffers[1] + 1) n++;
         assertEquals(1, n);
     }
 
     @Test
     public void aShapeHoldsTwoUpgradesAtMost() {
         Rogue r = new Rogue(new Rng(3));
-        for (int i = 0; i < Rogue.MAX_PER_SHAPE; i++) {
+        for (int i = 0; i < Upgrade.MAX_PER_SHAPE; i++) {
             r.phase = Rogue.PICK;
             r.pick(0);
             assertTrue(r.upgrade(2));
@@ -201,8 +201,8 @@ public class UpgradeTest {
             Rogue.class
         ).run;
         assertEquals(Rogue.PICK, back.phase);
-        assertEquals(1, back.pickChosen);
-        assertArrayEquals(r.pickOffers, back.pickOffers);
+        assertEquals(1, back.shop.pickChosen);
+        assertArrayEquals(r.shop.pickOffers, back.shop.pickOffers);
         assertTrue(back.upgrade(0));
     }
 
@@ -219,40 +219,40 @@ public class UpgradeTest {
     public void theShopSellsOneUpgrade() {
         Rogue r = shop();
         assertEquals(Rogue.SHOP, r.phase);
-        assertTrue(r.shopUpgrade >= 0);
+        assertTrue(r.shop.shopUpgrade >= 0);
     }
 
     @Test
     public void youPayWhenYouPickTheShape() {
         Rogue r = shop();
-        int id = r.shopUpgrade;
+        int id = r.shop.shopUpgrade;
         assertTrue(r.buyUpgrade());
         assertEquals(Rogue.PICK, r.phase);
         assertEquals(20, r.coins);
         assertTrue(r.upgrade(6));
         assertEquals(Rogue.SHOP, r.phase);
-        assertEquals(20 - Rogue.UP_PRICE, r.coins);
+        assertEquals(20 - Upgrade.PRICE, r.coins);
         int n = 0;
         for (int v : r.g.upgrades[6]) if (v == id + 1) n++;
         assertEquals(1, n);
-        assertEquals(-1, r.shopUpgrade);
+        assertEquals(-1, r.shop.shopUpgrade);
     }
 
     @Test
     public void backingOutCostsNothing() {
         Rogue r = shop();
-        int id = r.shopUpgrade;
+        int id = r.shop.shopUpgrade;
         r.buyUpgrade();
         r.cancelBuy();
         assertEquals(Rogue.SHOP, r.phase);
         assertEquals(20, r.coins);
-        assertEquals(id, r.shopUpgrade);
+        assertEquals(id, r.shop.shopUpgrade);
     }
 
     @Test
     public void youCantBuyWithoutTheCoins() {
         Rogue r = shop();
-        r.coins = Rogue.UP_PRICE - 1;
+        r.coins = Upgrade.PRICE - 1;
         assertFalse(r.buyUpgrade());
         assertEquals(Rogue.SHOP, r.phase);
     }
@@ -264,7 +264,7 @@ public class UpgradeTest {
         r.upgrade(6);
         r.coins = 50;
         r.reroll();
-        assertEquals(-1, r.shopUpgrade);
+        assertEquals(-1, r.shop.shopUpgrade);
         assertFalse(r.buyUpgrade());
     }
 
@@ -276,7 +276,7 @@ public class UpgradeTest {
         r.next();
         r.choose(r.rooms[1][0] == Rogue.FIGHT ? 0 : 1);
         r.winFloor();
-        assertTrue(r.shopUpgrade >= 0);
+        assertTrue(r.shop.shopUpgrade >= 0);
     }
 
     @Test
@@ -287,16 +287,16 @@ public class UpgradeTest {
             new Save(r, false, false, false).encode(),
             Rogue.class
         ).run;
-        assertTrue(back.buying);
+        assertTrue(back.shop.buying);
         assertEquals(Rogue.PICK, back.phase);
         back.cancelBuy();
-        assertEquals(r.shopUpgrade, back.shopUpgrade);
+        assertEquals(r.shop.shopUpgrade, back.shop.shopUpgrade);
         assertEquals(20, back.coins);
     }
 
     int landlordCharms(Rogue r) {
         int n = 0;
-        for (int id : r.offers) if (Charm.landlord(id)) n++;
+        for (int id : r.shop.offers) if (Charm.landlord(id)) n++;
         return n;
     }
 
@@ -308,7 +308,7 @@ public class UpgradeTest {
             r.startFloor();
             r.winFloor();
             assertEquals(2, landlordCharms(r));
-            assertEquals(3, r.offers.size());
+            assertEquals(3, r.shop.offers.size());
             r.coins = 99;
             r.reroll();
             assertEquals(2, landlordCharms(r));

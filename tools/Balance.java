@@ -182,8 +182,8 @@ public class Balance {
             if (r.charms.size() < Rogue.SLOTS) {
                 int bestSlot = -1,
                     bestRank = 99;
-                for (int i = 0; i < r.offers.size(); i++) {
-                    int id = r.offers.get(i);
+                for (int i = 0; i < r.shop.offers.size(); i++) {
+                    int id = r.shop.offers.get(i);
                     if (Charm.PRICE[id] > r.coins) continue;
                     if (id >= Charm.REGULAR && lordOnly != id) continue;
                     int rank =
@@ -201,7 +201,7 @@ public class Balance {
             }
         }
         // an upgrade, onto the shape that shows up most: the I piece for clears, otherwise anywhere
-        if (r.shopUpgrade >= 0 && r.coins >= Rogue.UP_PRICE && r.buyUpgrade()) {
+        if (r.shop.shopUpgrade >= 0 && r.coins >= Upgrade.PRICE && r.buyUpgrade()) {
             int[] order = { 0, 6, 1, 2, 3, 4, 5 };
             for (int s : order) if (r.upgrade(s)) break;
             if (r.phase == Rogue.PICK) r.cancelBuy();
@@ -282,7 +282,7 @@ public class Balance {
                     if (r.phase == Rogue.PLAY) break;
                 }
             } else if (ph == Rogue.PICK) {
-                if (r.buying) r.cancelBuy();
+                if (r.shop.buying) r.cancelBuy();
                 else pickUpgrade(r);
             } else if (ph == Rogue.SHOP) {
                 int f = r.floor;

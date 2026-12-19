@@ -179,9 +179,9 @@ public class SaveTest {
         String json = new Save(midFight(), false, false, false).encode();
         Rogue a = (Rogue) Save.decode(json, Rogue.class).run,
             b = (Rogue) Save.decode(json, Rogue.class).run;
-        a.stock();
-        b.stock();
-        assertEquals(a.offers, b.offers);
+        a.shop.stock();
+        b.shop.stock();
+        assertEquals(a.shop.offers, b.shop.offers);
         a.lord.raiseFloor(true);
         b.lord.raiseFloor(true);
         assertArrayEquals(a.g.board, b.g.board);
@@ -299,7 +299,11 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "armour bag bestLines bestMove broom buying castSeed charms coins counted floor folkTick g hearts hp interest lastFired lastMult lastPoints lord lostWhy news note offers payout phase pickChosen pickOffers piecesLeft reroll rng roomKind rooms scale score shopUpgrade skipped swaps took totalLines undoUsed"
+            "armour bag bestLines bestMove broom castSeed charms coins counted floor folkTick g hearts hp lastFired lastMult lastPoints lord lostWhy news note phase piecesLeft rng roomKind rooms scale score shop skipped swaps took totalLines undoUsed"
+        );
+        fields(
+            Shop.class,
+            "buying interest offers payout pickChosen pickOffers r rerollCost shopUpgrade"
         );
         fields(
             Landlord.class,

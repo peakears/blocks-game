@@ -135,7 +135,7 @@ public class Game {
             Map<String, Object> u = new LinkedHashMap<String, Object>();
             u.put("shape", letter(t));
             u.put("square", i);
-            u.put("upgrade", Rogue.UP_ID[upgrades[t][i] - 1]);
+            u.put("upgrade", Upgrade.ID[upgrades[t][i] - 1]);
             ups.add(u);
         }
         m.put("upgrades", ups);
@@ -144,7 +144,7 @@ public class Game {
             Map<String, Object> q = new LinkedHashMap<String, Object>();
             q.put("x", x);
             q.put("y", y);
-            q.put("upgrade", Rogue.UP_ID[sock[y][x] - 1]);
+            q.put("upgrade", Upgrade.ID[sock[y][x] - 1]);
             squares.add(q);
         }
         m.put("squares", squares);
@@ -180,7 +180,7 @@ public class Game {
         for (int[] row : upgrades) Arrays.fill(row, 0);
         for (Object o : Save.Read.list(m, "upgrades")) {
             Map<String, Object> u = Save.Read.map(o);
-            int id = Arrays.asList(Rogue.UP_ID).indexOf(u.get("upgrade"));
+            int id = Arrays.asList(Upgrade.ID).indexOf(u.get("upgrade"));
             int sq = Save.Read.num(u, "square", -1);
             // an upgrade that no longer exists is simply gone
             if (id >= 0 && sq >= 0 && sq < 4) upgrades[type(u.get("shape"))][sq] = id + 1;
@@ -188,7 +188,7 @@ public class Game {
         sock = new int[H][W];
         for (Object o : Save.Read.list(m, "squares")) {
             Map<String, Object> q = Save.Read.map(o);
-            int id = Arrays.asList(Rogue.UP_ID).indexOf(q.get("upgrade"));
+            int id = Arrays.asList(Upgrade.ID).indexOf(q.get("upgrade"));
             if (id >= 0) sock[Save.Read.num(q, "y", 0)][Save.Read.num(q, "x", 0)] = id + 1;
         }
         Map<String, Object> p = Save.Read.map(m.get("piece"));
