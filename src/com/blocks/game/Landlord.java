@@ -7,7 +7,7 @@ import java.util.Map;
  * The Landlord's side of the boss fight: the rent clock, strikes, evictions, and the junk he
  * raises. Turn-based until three strikes, then a timed eviction. No Android.
  */
-public final class Landlord {
+public final class Landlord implements Boss {
 
     // Clear RENT_LINES before the rent is due or take junk and a strike.
     static final int RENT_LINES = 2,
@@ -43,7 +43,8 @@ public final class Landlord {
     }
 
     /** A fresh floor: back to turns, no strikes. */
-    void reset(boolean boss, int hearts) {
+    @Override
+    public void reset(boolean boss, int hearts) {
         angry = false;
         mode = TURNS;
         strikes = stun = rentPaid = 0;
@@ -66,24 +67,28 @@ public final class Landlord {
     }
 
     /** Noise Complaint: hits land harder while the rent clock is stopped. */
-    int gain(int gained) {
+    @Override
+    public int gain(int gained) {
         return r.has(Charm.NOISE_COMPLAINT) && stun > 0 ? (gained * 3) / 2 : gained;
     }
 
     /** True while pieces fall by themselves. */
+    @Override
     public boolean live() {
         return mode == FRENZY;
     }
 
     /** Half his health gone: the rent comes due sooner and costs more rows. */
-    void enrage() {
-        if (angry) return;
+    @Override
+    public void onDamage(int hp, int maxHp) {
+        if (hp > maxHp / 2 || angry) return;
         angry = true;
         rentIn = Math.min(rentIn, ANGRY_RENT_PIECES);
     }
 
     /** The Landlord's side of a placed piece. */
-    void turn(int lines) {
+    @Override
+    public void turn(int lines) {
         if (stun > 0) {
             stun--;
             return;
@@ -112,14 +117,16 @@ public final class Landlord {
     }
 
     /** Gives the player a countdown before real time starts again, e.g. after a pause. */
-    void brace() {
+    @Override
+    public void brace() {
         if (mode == TURNS) return;
         mode = NOTICE;
         noticeMs = NOTICE_MS;
     }
 
     /** The clock. It only matters during an eviction; everything else waits for you. */
-    void tick(long ms) {
+    @Override
+    public void tick(long ms) {
         if (mode == TURNS) return;
         Game g = r.g;
         if (mode == NOTICE) {
@@ -190,7 +197,8 @@ public final class Landlord {
 
     // ---- saving -----------------------------------------------------------------------------
 
-    void write(Map<String, Object> b) {
+    @Override
+    public void write(Map<String, Object> b) {
         b.put("angry", angry);
         b.put("phase", MODE_ID[mode]);
         b.put("strikes", strikes);
@@ -203,7 +211,8 @@ public final class Landlord {
         b.put("junkMs", junkMs);
     }
 
-    void read(Map<String, Object> b) {
+    @Override
+    public void read(Map<String, Object> b) {
         angry = Save.Read.bool(b, "angry", false);
         mode = Save.Read.name(MODE_ID, b, "phase", TURNS);
         strikes = Save.Read.num(b, "strikes", 0);

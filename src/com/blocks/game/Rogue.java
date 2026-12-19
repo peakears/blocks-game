@@ -722,7 +722,7 @@ public class Rogue implements Run {
             );
             if (boss()) {
                 hp = Math.max(0, hp - gained);
-                if (hp <= maxHp() / 2) lord.enrage();
+                lord.onDamage(hp, maxHp());
             }
         }
         if (boss()) {
