@@ -458,6 +458,18 @@ public class Game {
 
     /** Removes full rows, remembering any powerups that were in them. */
     int clearFull() {
+        blown = goldCleared = multCleared = freezeCleared = 0;
+        int total = 0,
+            n;
+        // a bomb can drop squares into a gap that finishes another row, and so on
+        do {
+            n = clearPass(total);
+            total += n;
+        } while (n > 0);
+        return total;
+    }
+
+    private int clearPass(int already) {
         blast();
         // how many full rows sit below each row, which is how far it will fall
         int[] clearedBelow = new int[H];
@@ -476,9 +488,9 @@ public class Game {
                     break;
                 }
             if (full) {
-                if (n < 4) {
-                    clearedRows[n] = y;
-                    clearedCells[n] = board[y].clone();
+                if (already + n < 4) {
+                    clearedRows[already + n] = y;
+                    clearedCells[already + n] = board[y].clone();
                 }
                 for (int x = 0; x < W; x++) if (power[y][x] != 0) triggered.add(new int[] {
                     power[y][x] - 1,
@@ -506,7 +518,6 @@ public class Game {
      * (and chain), and the rest are counted for the mode to pay out.
      */
     private void blast() {
-        blown = goldCleared = multCleared = freezeCleared = 0;
         Arrays.fill(hole, -1);
         boolean[][] gone = new boolean[H][W];
         boolean[] full = new boolean[H];
@@ -735,14 +746,14 @@ public class Game {
         events |= LOCK;
         if (n > 0) {
             events |= CLEAR;
-            clearedCount = n;
+            clearedCount = Math.min(n, 4);
             combo++;
             maxCombo = Math.max(maxCombo, combo);
-            if (n == 4) tetrises++;
+            if (n >= 4) tetrises++;
             score += 50 * (combo - 1) * level;
         } else combo = 0;
         int[] pts = { 0, 100, 300, 500, 800 };
-        score += pts[n] * level;
+        score += pts[Math.min(n, 4)] * level;
         lines += n;
         level = 1 + lines / 10;
         // powerups can clear more lines, which can set off more powerups

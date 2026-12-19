@@ -530,18 +530,30 @@ public class Lab implements Run {
             id[y][x] = c.uid;
         }
         Result res = new Result();
+        int[] mg = new int[2];
+        // a bomb can drop squares into a gap that finishes another row, and so on
+        while (clearPass(b, s, id, res, mg)) {}
+        if (res.lines > 0) {
+            res.points = BASE[Math.min(res.lines, BASE.length - 1)] + BLAST_POINTS * res.blown;
+            res.mult = (Math.max(1, combo + 1) + 3 * mg[0]) * (int) Math.pow(4, Math.min(mg[1], 4));
+        }
+        return res;
+    }
+
+    /** Clears the full rows, sets off bombs, and lets things fall. False if nothing cleared. */
+    private boolean clearPass(int[][] b, int[][] s, int[][] id, Result res, int[] mg) {
         boolean[] full = new boolean[H];
-        int mults = 0,
-            glass = 0;
+        int lines = 0;
         ArrayDeque<int[]> bombs = new ArrayDeque<int[]>();
         for (int y = 0; y < H; y++) {
             full[y] = true;
             for (int v : b[y]) if (v == 0) full[y] = false;
             if (!full[y]) continue;
-            res.lines++;
+            lines++;
             for (int x = 0; x < W; x++) if (s[y][x] == BOMB) bombs.add(new int[] { x, y });
         }
-        if (res.lines == 0) return res;
+        if (lines == 0) return false;
+        res.lines += lines;
         boolean[][] gone = new boolean[H][W];
         int[] hole = new int[W];
         Arrays.fill(hole, -1);
@@ -557,17 +569,15 @@ public class Lab implements Run {
         }
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
             if (!gone[y][x]) continue;
-            if (s[y][x] == MULT) mults++;
+            if (s[y][x] == MULT) mg[0]++;
             if (s[y][x] == GOLD) res.coins += 5;
             if (s[y][x] == GLASS) {
-                glass++;
+                mg[1]++;
                 res.shattered.add(id[y][x]);
             }
             b[y][x] = s[y][x] = id[y][x] = 0;
             if (!full[y]) hole[x] = Math.max(hole[x], y);
         }
-        res.points = BASE[Math.min(res.lines, BASE.length - 1)] + BLAST_POINTS * res.blown;
-        res.mult = (Math.max(1, combo + 1) + 3 * mults) * (int) Math.pow(4, Math.min(glass, 4));
         int to = H - 1;
         for (int y = H - 1; y >= 0; y--) {
             if (full[y]) continue;
@@ -594,7 +604,7 @@ public class Lab implements Run {
                 drop--;
             }
         }
-        return res;
+        return true;
     }
 
     /** What placing the current piece where it's aimed would do. Changes nothing. */

@@ -45,6 +45,27 @@ public class UpgradeTest {
     }
 
     @Test
+    public void aBombFallThatFinishesARowClearsIt() {
+        Game g = new Game();
+        g.board = new int[Game.H][Game.W];
+        for (int x = 0; x < Game.W; x++) {
+            g.board[19][x] = 3;
+            if (x != 4) g.board[17][x] = 3;
+        }
+        g.sock[19][3] = Game.UP_BOMB;
+        g.board[18][4] = 3;
+        g.board[16][4] = 3;
+        g.board[15][4] = 3;
+        // row 19 clears, the bomb takes (4,18), and what was above falls in and finishes row 17
+        assertEquals(2, g.clearFull());
+        // one square is left, resting on the floor
+        int left = 0;
+        for (int[] row : g.board) for (int v : row) if (v != 0) left++;
+        assertEquals(1, left);
+        assertEquals(3, g.board[19][4]);
+    }
+
+    @Test
     public void bombsSetOffBombs() {
         Rogue r = gap();
         r.g.board[18][2] = 3;
