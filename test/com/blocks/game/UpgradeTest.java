@@ -39,9 +39,9 @@ public class UpgradeTest {
         r.drop();
         assertEquals(1, r.g.blown);
         assertEquals(10 + Upgrade.BLAST_POINTS, r.lastPoints);
-        // the square beside the bomb went, and the one two rows up stayed and dropped a row
-        assertEquals(0, r.g.board[19][2]);
-        assertEquals(3, r.g.board[18][2]);
+        // the square beside the bomb went, and the one above it fell into the gap
+        assertEquals(3, r.g.board[19][2]);
+        assertEquals(0, r.g.board[18][2]);
     }
 
     @Test

@@ -543,6 +543,8 @@ public class Lab implements Run {
         }
         if (res.lines == 0) return res;
         boolean[][] gone = new boolean[H][W];
+        int[] hole = new int[W];
+        Arrays.fill(hole, -1);
         for (int y = 0; y < H; y++) if (full[y]) Arrays.fill(gone[y], true);
         while (!bombs.isEmpty()) {
             int[] q = bombs.poll();
@@ -562,6 +564,7 @@ public class Lab implements Run {
                 res.shattered.add(id[y][x]);
             }
             b[y][x] = s[y][x] = id[y][x] = 0;
+            if (!full[y]) hole[x] = Math.max(hole[x], y);
         }
         res.points = BASE[Math.min(res.lines, BASE.length - 1)] + BLAST_POINTS * res.blown;
         res.mult = (Math.max(1, combo + 1) + 3 * mults) * (int) Math.pow(4, Math.min(glass, 4));
@@ -577,6 +580,19 @@ public class Lab implements Run {
             b[to] = new int[W];
             s[to] = new int[W];
             id[to] = new int[W];
+        }
+        for (int x = 0; x < W; x++) {
+            if (hole[x] < 0) continue;
+            int at = hole[x];
+            for (int y = H - 1; y > hole[x]; y--) if (full[y]) at++;
+            int drop = at;
+            for (int y = at; y >= 0; y--) if (b[y][x] != 0) {
+                b[drop][x] = b[y][x];
+                s[drop][x] = s[y][x];
+                id[drop][x] = id[y][x];
+                b[y][x] = s[y][x] = id[y][x] = 0;
+                drop--;
+            }
         }
         return res;
     }

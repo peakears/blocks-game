@@ -90,6 +90,8 @@ public class Game {
     public int[][] sock = new int[H][W];
     /** What the last clear set off: squares blown up by bombs, and upgrades cleared. */
     public int blown, goldCleared, multCleared, freezeCleared;
+    /** Per column, the lowest square a bomb took from a row that stays (or -1), so what is above it can fall. */
+    private final int[] hole = new int[W];
     public int piecePower = -1,
         pieceCell,
         nextPower = -1,
@@ -457,6 +459,14 @@ public class Game {
     /** Removes full rows, remembering any powerups that were in them. */
     int clearFull() {
         blast();
+        // how many full rows sit below each row, which is how far it will fall
+        int[] clearedBelow = new int[H];
+        for (int y = H - 1, c = 0; y >= 0; y--) {
+            clearedBelow[y] = c;
+            boolean full = true;
+            for (int v : board[y]) if (v == 0) full = false;
+            if (full) c++;
+        }
         int n = 0;
         for (int y = H - 1; y >= 0; y--) {
             boolean full = true;
@@ -487,6 +497,7 @@ public class Game {
             power[y] = new int[W];
             sock[y] = new int[W];
         }
+        fillHoles(clearedBelow);
         return n;
     }
 
@@ -496,6 +507,7 @@ public class Game {
      */
     private void blast() {
         blown = goldCleared = multCleared = freezeCleared = 0;
+        Arrays.fill(hole, -1);
         boolean[][] gone = new boolean[H][W];
         boolean[] full = new boolean[H];
         ArrayList<int[]> bombs = new ArrayList<int[]>();
@@ -525,9 +537,25 @@ public class Game {
             else if (sock[y][x] == UP_FREEZE) freezeCleared++;
             sock[y][x] = 0;
             if (full[y]) continue;
+            hole[x] = Math.max(hole[x], y);
             // a square a bomb took from a row that stays: any powerup in it is freed
             if (power[y][x] != 0) triggered.add(new int[] { power[y][x] - 1, x, y });
             board[y][x] = power[y][x] = 0;
+        }
+    }
+
+    /** Once the full rows are gone, what sat above a bomb's hole falls into it. */
+    private void fillHoles(int[] clearedBelow) {
+        for (int x = 0; x < W; x++) {
+            if (hole[x] < 0) continue;
+            int to = hole[x] + clearedBelow[hole[x]];
+            for (int y = to; y >= 0; y--) if (board[y][x] != 0) {
+                board[to][x] = board[y][x];
+                power[to][x] = power[y][x];
+                sock[to][x] = sock[y][x];
+                board[y][x] = power[y][x] = sock[y][x] = 0;
+                to--;
+            }
         }
     }
 
