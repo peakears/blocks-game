@@ -101,6 +101,14 @@ public class Shots {
         r.g.events = 0;
     }
 
+    static void seedGame(Game g, long s) throws Exception {
+        java.lang.reflect.Field f = Game.class.getDeclaredField("rng");
+        f.setAccessible(true);
+        ((java.util.Random) f.get(g)).setSeed(s);
+        g.reset();
+        g.events = 0;
+    }
+
     static void fixedBoard(Game g) {
         g.board = new int[20][10];
         for (int y = 14; y < 20; y++) for (int x = 0; x < 10; x++) if (
@@ -120,6 +128,25 @@ public class Shots {
         boot();
         v.rng.setSeed(1);
         snap("home");
+        // ---- classic ----
+        v.start();
+        seedGame(v.g, 21);
+        frames(250);
+        snap("classic-play");
+        v.paused = true;
+        frames(10);
+        snap("classic-pause");
+        v.paused = false;
+        v.g.board = new int[20][10];
+        for (int y = 8; y < 20; y++) for (int x = 0; x < 10; x++) if (x != 4) v.g.board[y][x] =
+            1 + ((x + y) % 7);
+        frames(30);
+        snap("classic-danger");
+        v.g.over = true;
+        frames(200);
+        snap("classic-over");
+        v.goHome();
+        frames(30);
         // ---- Tower ----
         tap(v.towerBtn);
         frames(60);

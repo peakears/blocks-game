@@ -938,126 +938,130 @@ class TowerScreen extends RunScreen<Rogue> {
     void drawBoard(Canvas c, float dt) {
         float w = v.getWidth(),
             t = v.padTop;
-        Game g = run.g;
-        if (run.boss()) {
+        if (run.boss()) drawBossHeader(c, w, t);
+        else drawFloorHeader(c, w, t);
+        if (!run.boss() && run.phase != Rogue.WON) drawHearts(c, w, t);
+        drawFolkCaption(c, w, t);
+        drawNextQueue(c, w, t);
+        drawGrid(c);
+        drawFallingPiece(c);
+        drawAssist(c, w);
+        drawHit(c, dt);
+        drawPopups(c, w, dt);
+        drawControls(c, w);
+    }
+
+    /** The Landlord: health, the rent clock, and the strikes. */
+    void drawBossHeader(Canvas c, float w, float t) {
+        text(
+            c,
+            run.angry ? "THE LANDLORD (ANGRY)" : "THE LANDLORD",
+            w * .44f,
+            t + 8 * u,
+            5 * u,
+            0xfff87171
+        );
+        bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) run.maxHp(), 0xffef4444);
+        if (chipHp > run.hp + 1) {
+            float full = w * .76f - 6 * u;
+            p.setColor(0xfffde68a);
+            r.set(
+                6 * u + (full * run.hp) / run.maxHp(),
+                t + 16 * u,
+                6 * u + (full * chipHp) / run.maxHp(),
+                t + 21 * u
+            );
+            c.drawRect(r, p);
+        }
+        text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
+        if (run.mode != Rogue.TURNS) {
+            bar(
+                c,
+                6 * u,
+                t + 25 * u,
+                w * .76f,
+                3 * u,
+                run.frenzyMs / (float) Rogue.FRENZY_MS,
+                0xffef4444
+            );
             text(
                 c,
-                run.angry ? "THE LANDLORD (ANGRY)" : "THE LANDLORD",
-                w * .44f,
-                t + 8 * u,
-                5 * u,
+                "SURVIVE  " + (run.frenzyMs + 999) / 1000 + "s",
+                w * .41f,
+                t + 34 * u,
+                4.2f * u,
                 0xfff87171
             );
-            bar(c, 6 * u, t + 16 * u, w * .76f, 5 * u, run.hp / (float) run.maxHp(), 0xffef4444);
-            if (chipHp > run.hp + 1) {
-                float full = w * .76f - 6 * u;
-                p.setColor(0xfffde68a);
-                r.set(
-                    6 * u + (full * run.hp) / run.maxHp(),
-                    t + 16 * u,
-                    6 * u + (full * chipHp) / run.maxHp(),
-                    t + 21 * u
-                );
-                c.drawRect(r, p);
-            }
-            text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
-            if (run.mode != Rogue.TURNS) {
-                bar(
-                    c,
-                    6 * u,
-                    t + 25 * u,
-                    w * .76f,
-                    3 * u,
-                    run.frenzyMs / (float) Rogue.FRENZY_MS,
-                    0xffef4444
-                );
-                text(
-                    c,
-                    "SURVIVE  " + (run.frenzyMs + 999) / 1000 + "s",
-                    w * .41f,
-                    t + 34 * u,
-                    4.2f * u,
-                    0xfff87171
-                );
-            } else if (run.stun > 0) {
-                text(c, "He's catching his breath", w * .41f, t + 28 * u, 3.8f * u, 0xff4ade80);
-                text(
-                    c,
-                    run.stun + (run.stun == 1 ? " free piece" : " free pieces"),
-                    w * .41f,
-                    t + 34 * u,
-                    3.5f * u,
-                    0xff94a3b8
-                );
-            } else {
-                text(
-                    c,
-                    "Rent in " +
-                        run.rentIn +
-                        (run.rentIn == 1 ? " piece: +" : " pieces: +") +
-                        run.rentRows() +
-                        " junk rows",
-                    w * .41f,
-                    t + 28 * u,
-                    3.6f * u,
-                    run.rentIn == 1 ? 0xfff87171 : 0xfffacc15
-                );
-                int left = Rogue.RENT_LINES - run.rentPaid;
-                text(
-                    c,
-                    "Clear " + left + (left == 1 ? " line" : " lines") + " to block",
-                    w * .41f,
-                    t + 34 * u,
-                    3.5f * u,
-                    0xffe2e8f0
-                );
-            }
-            // strikes, on the right of the charm row; a spare heart adds a fourth
-            int slots = run.maxStrikes();
-            for (int i = 0; i < slots; i++) {
-                boolean bonus = i == Rogue.STRIKES;
-                float x = w - (25.5f - i * 6.5f) * u,
-                    size = 5.4f * u;
-                int color = i < run.strikes ? 0xffef4444 : bonus ? 0xfff43f5e : 0xff3f2a33;
-                if (bonus && bonusMs > 0) {
-                    // the heart's strike drops in: grows past full size, settles, with a ring
-                    float k = 1 - bonusMs / (float) BONUS_MS,
-                        s = k < .45f ? (k / .45f) * 1.7f : 1.7f - ((k - .45f) / .55f) * .7f;
-                    size *= s;
-                    int a = (int) (200 * (1 - k));
-                    p.setColor((a << 24) | 0xf43f5e);
-                    c.drawCircle(x, t + 43.2f * u, 3 * u + 9 * u * k, p);
-                }
-                text(c, bonus && i >= run.strikes ? "\u2665" : "✕", x, t + 45 * u, size, color);
-            }
+        } else if (run.stun > 0) {
+            text(c, "He's catching his breath", w * .41f, t + 28 * u, 3.8f * u, 0xff4ade80);
+            text(
+                c,
+                run.stun + (run.stun == 1 ? " free piece" : " free pieces"),
+                w * .41f,
+                t + 34 * u,
+                3.5f * u,
+                0xff94a3b8
+            );
         } else {
             text(
                 c,
-                "FLOOR " + (run.floor + 1) + " OF 4",
+                "Rent in " +
+                    run.rentIn +
+                    (run.rentIn == 1 ? " piece: +" : " pieces: +") +
+                    run.rentRows() +
+                    " junk rows",
                 w * .41f,
-                t + 8 * u,
-                4.4f * u,
-                0xff94a3b8
+                t + 28 * u,
+                3.6f * u,
+                run.rentIn == 1 ? 0xfff87171 : 0xfffacc15
             );
+            int left = Rogue.RENT_LINES - run.rentPaid;
             text(
                 c,
-                (int) shownScore + " / " + run.target(),
-                w * .41f,
-                t + 20 * u,
-                9 * u,
-                0xffffffff
-            );
-            bar(c, 6 * u, t + 24 * u, w * .76f, 3 * u, shownScore / run.target(), 0xff4ade80);
-            text(
-                c,
-                run.piecesLeft + (run.piecesLeft == 1 ? " piece left" : " pieces left"),
+                "Clear " + left + (left == 1 ? " line" : " lines") + " to block",
                 w * .41f,
                 t + 34 * u,
-                3.8f * u,
-                run.piecesLeft <= 5 ? 0xfff87171 : 0xff94a3b8
+                3.5f * u,
+                0xffe2e8f0
             );
         }
-        if (!run.boss() && run.phase != Rogue.WON) drawHearts(c, w, t);
+        // strikes, on the right of the charm row; a spare heart adds a fourth
+        int slots = run.maxStrikes();
+        for (int i = 0; i < slots; i++) {
+            boolean bonus = i == Rogue.STRIKES;
+            float x = w - (25.5f - i * 6.5f) * u,
+                size = 5.4f * u;
+            int color = i < run.strikes ? 0xffef4444 : bonus ? 0xfff43f5e : 0xff3f2a33;
+            if (bonus && bonusMs > 0) {
+                // the heart's strike drops in: grows past full size, settles, with a ring
+                float k = 1 - bonusMs / (float) BONUS_MS,
+                    s = k < .45f ? (k / .45f) * 1.7f : 1.7f - ((k - .45f) / .55f) * .7f;
+                size *= s;
+                int a = (int) (200 * (1 - k));
+                p.setColor((a << 24) | 0xf43f5e);
+                c.drawCircle(x, t + 43.2f * u, 3 * u + 9 * u * k, p);
+            }
+            text(c, bonus && i >= run.strikes ? "\u2665" : "✕", x, t + 45 * u, size, color);
+        }
+    }
+
+    /** A puzzle floor: which one, the score against the target, and pieces left. */
+    void drawFloorHeader(Canvas c, float w, float t) {
+        text(c, "FLOOR " + (run.floor + 1) + " OF 4", w * .41f, t + 8 * u, 4.4f * u, 0xff94a3b8);
+        text(c, (int) shownScore + " / " + run.target(), w * .41f, t + 20 * u, 9 * u, 0xffffffff);
+        bar(c, 6 * u, t + 24 * u, w * .76f, 3 * u, shownScore / run.target(), 0xff4ade80);
+        text(
+            c,
+            run.piecesLeft + (run.piecesLeft == 1 ? " piece left" : " pieces left"),
+            w * .41f,
+            t + 34 * u,
+            3.8f * u,
+            run.piecesLeft <= 5 ? 0xfff87171 : 0xff94a3b8
+        );
+    }
+
+    /** Who is on this floor and what they do, small, under the piece count. */
+    void drawFolkCaption(Canvas c, float w, float t) {
         if (run.folk() >= 0 && run.phase == Rogue.PLAY) text(
             c,
             Folk.NAME[run.folk()] + " \u00b7 " + Folk.SHORT[run.folk()],
@@ -1066,6 +1070,11 @@ class TowerScreen extends RunScreen<Rogue> {
             3.1f * u,
             0xff7c8aa5
         );
+    }
+
+    /** The pieces coming up, or question marks when the Boyg is hiding them. */
+    void drawNextQueue(Canvas c, float w, float t) {
+        Game g = run.g;
         int shown = run.boss() ? 1 : 3;
         float ns = 2.7f * u;
         text(c, "NEXT", w - 11 * u, t + 19.5f * u, 3.2f * u, 0xff94a3b8);
@@ -1093,6 +1102,11 @@ class TowerScreen extends RunScreen<Rogue> {
                 }
             }
         }
+    }
+
+    /** The board: background, dots, squares, and the icons on them. */
+    void drawGrid(Canvas c) {
+        Game g = run.g;
         p.setColor(0xa0111827);
         r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
         c.drawRect(r, p);
@@ -1135,6 +1149,11 @@ class TowerScreen extends RunScreen<Rogue> {
                 0xffffffff
             );
         }
+    }
+
+    /** The piece in play, where it will land, and where its upgrades will land. */
+    void drawFallingPiece(Canvas c) {
+        Game g = run.g;
         if (run.phase == Rogue.PLAY && !g.over) {
             int gy = g.ghostY(),
                 col = GameView.COL[g.type];
@@ -1197,6 +1216,10 @@ class TowerScreen extends RunScreen<Rogue> {
             cell * .62f,
             0xffffffff
         );
+    }
+
+    /** Assist: what placing the piece here would score. */
+    void drawAssist(Canvas c, float w) {
         if (assist && playing() && popup == 0) {
             int[] pv = run.preview();
             String label =
@@ -1213,7 +1236,10 @@ class TowerScreen extends RunScreen<Rogue> {
                 pv == null ? 0xff94a3b8 : 0xff4ade80
             );
         }
-        drawHit(c, dt);
+    }
+
+    /** Floating text for the last move and for what the Landlord did. */
+    void drawPopups(Canvas c, float w, float dt) {
         if (popup > 0 && !(run.boss() && hitT > 0)) {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
             text(c, popText, w / 2, by + cell * (6 + 2 * popup), 9 * u, al | 0xfacc15);
@@ -1224,6 +1250,10 @@ class TowerScreen extends RunScreen<Rogue> {
             text(c, newsText, w / 2, by + cell * 4.5f, 8 * u, al | (newsColor & 0xffffff));
             if (!paused) newsT = Math.max(0, newsT - dt * .6f);
         }
+    }
+
+    /** Charms, bag, and the Place and Undo buttons. */
+    void drawControls(Canvas c, float w) {
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) drawCharms(c);
         if (run.phase == Rogue.PLAY && !(run.boss() && run.mode == Rogue.NOTICE)) drawTools(c);
         if (run.phase != Rogue.PLAY) return;

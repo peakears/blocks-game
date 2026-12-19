@@ -1637,6 +1637,30 @@ public class GameView extends View {
             postInvalidateOnAnimation();
             return;
         }
+        advance(ms, now);
+        updateAudio();
+        drawBackground(c, dt);
+        if (home) {
+            drawHomePage(c, dt);
+            postInvalidateOnAnimation();
+            return;
+        }
+        drawField(c, dt);
+        float w = getWidth(),
+            t = padTop;
+        drawDanger(c, w);
+        drawCountdown(c, w);
+        drawPopup(c, w);
+        drawStats(c, dt, t);
+        drawNextBox(c, t);
+        drawFooter(c, w);
+        if (finished) drawGameOver(c, dt);
+        drawPauseOverlay(c, w);
+        postInvalidateOnAnimation();
+    }
+
+    /** Moves the clock on: the countdown, a rewind, or the game itself. */
+    void advance(long ms, long now) {
         if (!home && !paused && !finished) {
             if (countdown > 0) {
                 long before = countdown;
@@ -1655,6 +1679,10 @@ public class GameView extends View {
                 updateDanger(ms);
             }
         }
+    }
+
+    /** Music and muffling follow what is on screen. */
+    void updateAudio() {
         fx.muffle(!home && paused);
         if (home) fx.music(
             page == JUKEBOX && !homeTab ? Feedback.KOROBEINIKI : Feedback.HOME,
@@ -1662,6 +1690,10 @@ public class GameView extends View {
             1
         );
         else fx.music(musicTrack(), !finished && countdown == 0, musicSpeed());
+    }
+
+    /** Eases the background to the level colour, plus the seasonal theme. */
+    void drawBackground(Canvas c, float dt) {
         int bg =
             theme != 0
                 ? Achievements.THEMES[theme].bg
@@ -1673,18 +1705,22 @@ public class GameView extends View {
         c.drawColor(0xff000000 | ((int) bgR << 16) | ((int) bgG << 8) | (int) bgB);
         if (theme == Gold.CHRISTMAS) drawSnow(c, paused ? 0 : dt);
         if (theme == Gold.NEW_YEAR) drawFireworks(c, paused ? 0 : dt);
-        if (home) {
-            if (page != THEMES) buyArmed = -1;
-            if (page == TROPHIES) drawTrophies(c, dt);
-            else if (page == JUKEBOX) drawJukebox(c);
-            else if (page == THEMES) {
-                drawThemes(c);
-                drawKeep(c);
-            } else drawHome(c, dt);
-            postInvalidateOnAnimation();
-            return;
-        }
+    }
 
+    /** Whichever home page is open. */
+    void drawHomePage(Canvas c, float dt) {
+        if (page != THEMES) buyArmed = -1;
+        if (page == TROPHIES) drawTrophies(c, dt);
+        else if (page == JUKEBOX) drawJukebox(c);
+        else if (page == THEMES) {
+            drawThemes(c);
+            drawKeep(c);
+        } else drawHome(c, dt);
+    }
+
+    /** The board: squares, trail, the falling piece, flashes and particles. */
+    void drawField(Canvas c, float dt) {
+        Game g = this.g;
         c.save();
         if (shake > .01f && !paused) c.translate(
             (rng.nextFloat() - .5f) * shake * cell * .7f,
@@ -1739,6 +1775,30 @@ public class GameView extends View {
             r.set(bx, by, bx + cell * Game.W, by + cell * Game.H);
             c.drawRect(r, p);
         }
+        drawActivePiece(c);
+        if (g.gag >= 0 && !finished) drawGag(c);
+        if (flash > .01f) for (int i = 0; i < g.clearedCount; i++) {
+            p.setColor(((int) (200 * flash) << 24) | 0xffffff);
+            r.set(
+                bx,
+                by + g.clearedRows[i] * cell,
+                bx + cell * Game.W,
+                by + (g.clearedRows[i] + 1) * cell
+            );
+            c.drawRect(r, p);
+        }
+        drawParticles(c, dt);
+        c.restore();
+        if (!paused) {
+            shake *= (float) Math.exp(-7 * dt);
+            flash *= (float) Math.exp(-9 * dt);
+            trail *= (float) Math.exp(-10 * dt);
+            popup = Math.max(0, popup - dt * .9f);
+        }
+    }
+
+    /** The falling piece, its ghost, and the powerup on it. */
+    void drawActivePiece(Canvas c) {
         if (!finished && rewind == 0) {
             // 64-bit mode draws the falling piece at a very authentic 7 fps
             if (
@@ -1762,17 +1822,10 @@ public class GameView extends View {
                 icon(c, shownX + q[0], shownY + q[1], g.piecePower);
             }
         }
-        if (g.gag >= 0 && !finished) drawGag(c);
-        if (flash > .01f) for (int i = 0; i < g.clearedCount; i++) {
-            p.setColor(((int) (200 * flash) << 24) | 0xffffff);
-            r.set(
-                bx,
-                by + g.clearedRows[i] * cell,
-                bx + cell * Game.W,
-                by + (g.clearedRows[i] + 1) * cell
-            );
-            c.drawRect(r, p);
-        }
+    }
+
+    /** Bits flying off cleared squares. */
+    void drawParticles(Canvas c, float dt) {
         for (Iterator<float[]> it = parts.iterator(); it.hasNext(); ) {
             float[] q = it.next();
             if (!paused) {
@@ -1796,15 +1849,10 @@ public class GameView extends View {
             );
             c.drawRect(r, p);
         }
-        c.restore();
-        if (!paused) {
-            shake *= (float) Math.exp(-7 * dt);
-            flash *= (float) Math.exp(-9 * dt);
-            trail *= (float) Math.exp(-10 * dt);
-            popup = Math.max(0, popup - dt * .9f);
-        }
-        float w = getWidth(),
-            t = padTop;
+    }
+
+    /** A red pulsing border when the stack is high. */
+    void drawDanger(Canvas c, float w) {
         if (danger && !finished && !paused) {
             float beat = 0.5f + 0.5f * (float) Math.cos((heartbeat / 900f) * 2 * Math.PI);
             float h = getHeight(),
@@ -1823,6 +1871,10 @@ public class GameView extends View {
                 c.drawRect(r, p);
             }
         }
+    }
+
+    /** 3, 2, 1, GO. */
+    void drawCountdown(Canvas c, float w) {
         if (!paused && !finished && (countdown > 0 || goFlash > 0)) {
             float frac = countdown > 0 ? ((countdown - 1) % 1000) / 1000f : goFlash / 700f;
             String label = countdown > 0 ? "" + (countdown + 999) / 1000 : "GO!";
@@ -1837,6 +1889,10 @@ public class GameView extends View {
                 alpha | (countdown > 0 ? 0xffffff : 0x4ade80)
             );
         }
+    }
+
+    /** Big text for the last clear. */
+    void drawPopup(Canvas c, float w) {
         if (popup > 0 && !finished) {
             int al = (int) (255 * Math.min(1, popup * 2.5f)) << 24;
             float grow = 1 + .5f * (float) Math.pow(popup, 6),
@@ -1851,6 +1907,10 @@ public class GameView extends View {
             );
             if (popSub.length() > 0) text(c, popSub, w / 2, py + 11 * u, 7 * u, al | 0xfacc15);
         }
+    }
+
+    /** Score, level or time, depending on the mode. */
+    void drawStats(Canvas c, float dt, float t) {
         if (mode == SPRINT) {
             text(c, "TIME", 14 * u, t + 8 * u, 4 * u, 0xff94a3b8);
             text(c, time(elapsed), 14 * u, t + 17 * u, 6 * u, 0xffffffff);
@@ -1878,6 +1938,10 @@ public class GameView extends View {
                 mode == BLITZ && left < 10000 ? 0xfff87171 : 0xffffffff
             );
         }
+    }
+
+    /** The next piece, top right. */
+    void drawNextBox(Canvas c, float t) {
         text(c, "NEXT", 66 * u, t + 6 * u, 4 * u, 0xff94a3b8);
         float ns = 3.6f * u;
         for (int[] q : Game.cells(g.next, 0)) {
@@ -1900,6 +1964,10 @@ public class GameView extends View {
             6 * u,
             0xffffffff
         );
+    }
+
+    /** Pause button and the line under the board. */
+    void drawFooter(Canvas c, float w) {
         p.setColor(0xff1e293b);
         c.drawRoundRect(pauseBtn, 3 * u, 3 * u, p);
         text(c, "II", pauseBtn.centerX(), pauseBtn.centerY() + 2.2f * u, 6 * u, 0xffe2e8f0);
@@ -1920,7 +1988,10 @@ public class GameView extends View {
             3.6f * u,
             0xff64748b
         );
-        if (finished) drawGameOver(c, dt);
+    }
+
+    /** The pause menu. */
+    void drawPauseOverlay(Canvas c, float w) {
         if (paused) {
             p.setColor(0xcc0b0f19);
             r.set(0, 0, w, getHeight());
@@ -1930,6 +2001,5 @@ public class GameView extends View {
             button(c, mainBtn, "Resume", 0xff4338ca, 0xffffffff);
             button(c, homeBtn, "Home", 0xff1e293b, 0xffe2e8f0);
         }
-        postInvalidateOnAnimation();
     }
 }
