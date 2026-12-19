@@ -48,69 +48,6 @@ public class Rogue implements Run {
     static final int RED = 5,
         GARBAGE = 8;
 
-    public static final int PURIST = 0,
-        RED_SCARE = 1,
-        BASEMENT = 2,
-        PROCRASTINATOR = 3,
-        VIOLIN = 4,
-        DOUBLE_DIP = 5,
-        MINIMALIST = 6,
-        CHEAPSKATE = 7,
-        // Landlord charms: only sold in the shop before the Landlord, and only help against him
-        RENT_CONTROL = 8,
-        LOOPHOLE = 9,
-        NOISE_COMPLAINT = 10,
-        MASTER_KEY = 11;
-    /** Charms below this can turn up anywhere; the rest are a boss's. */
-    public static final int REGULAR = 8;
-    public static final String[] NAME = {
-        "Purist",
-        "Red Scare",
-        "Basement Dweller",
-        "Procrastinator",
-        "Grieg's Violin",
-        "Double Dip",
-        "Minimalist",
-        "Cheapskate",
-        "Rent Control",
-        "Lease Loophole",
-        "Noise Complaint",
-        "Master Key",
-    };
-    public static final String[] DESC = {
-        "Crescendos get +4 mult",
-        "+1 mult per red block in a cleared line",
-        "Clearing the bottom row scores triple",
-        "+10 mult on your last 5 pieces of a floor",
-        "x3 mult. The music never stops speeding up",
-        "Doubles get +3 mult",
-        "+2 mult per empty Charm slot",
-        "+1 mult per 5 coins held, up to +6",
-        "Rent comes due 2 pieces later",
-        "Each missed rent makes 1 fewer junk row",
-        "x1.5 points while the rent clock is frozen",
-        "Every missed rent hides a powerup in the junk",
-    };
-    public static final String[] ICON = {
-        "\uD83D\uDC8E",
-        "\uD83D\uDEA9",
-        "\uD83D\uDCE6",
-        "\u23F0",
-        "\uD83C\uDFBB",
-        "\uD83C\uDF66",
-        "\uD83C\uDF43",
-        "\uD83D\uDC37",
-        "\uD83C\uDFF7",
-        "\uD83D\uDD73",
-        "\uD83D\uDCE3",
-        "\uD83D\uDD11",
-    };
-    public static final int[] PRICE = { 7, 6, 7, 6, 10, 6, 8, 5, 10, 10, 10, 10 };
-
-    public static boolean landlordCharm(int id) {
-        return id >= REGULAR;
-    }
-
     public final Game g = new Game();
     public final ArrayList<Integer> charms = new ArrayList<Integer>();
     public final ArrayList<Integer> offers = new ArrayList<Integer>();
@@ -337,7 +274,7 @@ public class Rogue implements Run {
     private void mystery() {
         int roll = rng.nextInt(3);
         ArrayList<Integer> pool = new ArrayList<Integer>();
-        for (int i = 0; i < REGULAR; i++) if (!has(i)) pool.add(i);
+        for (int i = 0; i < Charm.REGULAR; i++) if (!has(i)) pool.add(i);
         if (roll == 1 && bag().size() < BAG_SIZE) {
             int id = rng.nextInt(POWER_NAME.length);
             bag().add(id);
@@ -345,7 +282,7 @@ public class Rogue implements Run {
         } else if (roll == 2 && charms.size() < SLOTS && !pool.isEmpty()) {
             int id = pool.get(rng.nextInt(pool.size()));
             charms.add(id);
-            note = "Grandma presses a charm into your hand: " + NAME[id] + ".";
+            note = "Grandma presses a charm into your hand: " + Charm.NAME[id] + ".";
         } else {
             coins += 12;
             note = "You find 12 coins behind the radiator.";
@@ -593,7 +530,9 @@ public class Rogue implements Run {
         }
         boolean rare = choice == 2;
         ArrayList<Integer> pool = new ArrayList<Integer>();
-        for (int i = 0; i < REGULAR; i++) if (PRICE[i] >= 8 == rare && !has(i)) pool.add(i);
+        for (int i = 0; i < Charm.REGULAR; i++) if (
+            Charm.PRICE[i] >= 8 == rare && !has(i)
+        ) pool.add(i);
         charms.add(pool.get(rng.nextInt(pool.size())));
         if (rare) scale = Mother.RISK;
     }
@@ -724,20 +663,20 @@ public class Rogue implements Run {
     }
 
     int rentPieces() {
-        return (angry ? ANGRY_RENT_PIECES : RENT_PIECES) + (has(RENT_CONTROL) ? 2 : 0);
+        return (angry ? ANGRY_RENT_PIECES : RENT_PIECES) + (has(Charm.RENT_CONTROL) ? 2 : 0);
     }
 
     public int rentRows() {
-        return (angry ? ANGRY_RENT_ROWS : RENT_ROWS) - (has(LOOPHOLE) ? 1 : 0);
+        return (angry ? ANGRY_RENT_ROWS : RENT_ROWS) - (has(Charm.LOOPHOLE) ? 1 : 0);
     }
 
     /** Noise Complaint: hits land harder while the rent clock is stopped. */
     int bossGain(int gained) {
-        return has(NOISE_COMPLAINT) && stun > 0 ? (gained * 3) / 2 : gained;
+        return has(Charm.NOISE_COMPLAINT) && stun > 0 ? (gained * 3) / 2 : gained;
     }
 
     boolean gemRoll() {
-        return has(MASTER_KEY) || rng.nextFloat() < GEM_CHANCE;
+        return has(Charm.MASTER_KEY) || rng.nextFloat() < GEM_CHANCE;
     }
 
     /** True while pieces fall by themselves. */
@@ -752,26 +691,26 @@ public class Rogue implements Run {
     /** Bitmask of the owned Charms that do something for this clear. */
     int fired(int lines, int red, boolean bottom) {
         int f = 0;
-        if (has(PURIST) && lines == 4) f |= 1 << PURIST;
-        if (has(RED_SCARE) && red > 0) f |= 1 << RED_SCARE;
-        if (has(BASEMENT) && bottom) f |= 1 << BASEMENT;
-        if (has(PROCRASTINATOR) && !boss() && piecesLeft <= 5) f |= 1 << PROCRASTINATOR;
-        if (has(DOUBLE_DIP) && lines == 2) f |= 1 << DOUBLE_DIP;
-        if (has(MINIMALIST) && charms.size() < SLOTS) f |= 1 << MINIMALIST;
-        if (has(CHEAPSKATE) && coins >= 5) f |= 1 << CHEAPSKATE;
-        if (has(VIOLIN)) f |= 1 << VIOLIN;
+        if (has(Charm.PURIST) && lines == 4) f |= 1 << Charm.PURIST;
+        if (has(Charm.RED_SCARE) && red > 0) f |= 1 << Charm.RED_SCARE;
+        if (has(Charm.BASEMENT) && bottom) f |= 1 << Charm.BASEMENT;
+        if (has(Charm.PROCRASTINATOR) && !boss() && piecesLeft <= 5) f |= 1 << Charm.PROCRASTINATOR;
+        if (has(Charm.DOUBLE_DIP) && lines == 2) f |= 1 << Charm.DOUBLE_DIP;
+        if (has(Charm.MINIMALIST) && charms.size() < SLOTS) f |= 1 << Charm.MINIMALIST;
+        if (has(Charm.CHEAPSKATE) && coins >= 5) f |= 1 << Charm.CHEAPSKATE;
+        if (has(Charm.VIOLIN)) f |= 1 << Charm.VIOLIN;
         return f;
     }
 
     int mult(int lines, int combo, int red) {
         int m = Math.max(1, combo);
-        if (has(PURIST) && lines == 4) m += 4;
-        if (has(RED_SCARE)) m += red;
-        if (has(PROCRASTINATOR) && !boss() && piecesLeft <= 5) m += 10;
-        if (has(DOUBLE_DIP) && lines == 2) m += 3;
-        if (has(MINIMALIST)) m += 2 * (SLOTS - charms.size());
-        if (has(CHEAPSKATE)) m += Math.min(6, coins / 5);
-        if (has(VIOLIN)) m *= 3;
+        if (has(Charm.PURIST) && lines == 4) m += 4;
+        if (has(Charm.RED_SCARE)) m += red;
+        if (has(Charm.PROCRASTINATOR) && !boss() && piecesLeft <= 5) m += 10;
+        if (has(Charm.DOUBLE_DIP) && lines == 2) m += 3;
+        if (has(Charm.MINIMALIST)) m += 2 * (SLOTS - charms.size());
+        if (has(Charm.CHEAPSKATE)) m += Math.min(6, coins / 5);
+        if (has(Charm.VIOLIN)) m *= 3;
         return m;
     }
 
@@ -800,7 +739,10 @@ public class Rogue implements Run {
             if (row == Game.H - 1) bottom = true;
         }
         if (n == 0) return null;
-        return new int[] { BASE[n] * (bottom && has(BASEMENT) ? 3 : 1), mult(n, g.combo + 1, red) };
+        return new int[] {
+            BASE[n] * (bottom && has(Charm.BASEMENT) ? 3 : 1),
+            mult(n, g.combo + 1, red),
+        };
     }
 
     /** Call after g has locked a piece, with g.events still set. */
@@ -826,7 +768,7 @@ public class Rogue implements Run {
                 if (junky) junk++;
             }
             if (boss() && junk > 0) junkCleared(junk);
-            lastPoints = BASE[n] * (bottom && has(BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
+            lastPoints = BASE[n] * (bottom && has(Charm.BASEMENT) ? 3 : 1) + BLAST_POINTS * g.blown;
             if (!boss()) lastPoints = folkPoints(n, lastPoints);
             lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
             coins += UP_COINS * g.goldCleared;
@@ -951,9 +893,10 @@ public class Rogue implements Run {
         offers.clear();
         ArrayList<Integer> pool = new ArrayList<Integer>(),
             landlord = new ArrayList<Integer>();
-        for (int i = 0; i < NAME.length; i++) if (!has(i)) (landlordCharm(i) ? landlord : pool).add(
-            i
-        );
+        for (int i = 0; i < Charm.NAME.length; i++) if (!has(i)) (Charm.landlord(i)
+            ? landlord
+            : pool
+        ).add(i);
         Collections.shuffle(pool, rng);
         Collections.shuffle(landlord, rng);
         // the shop before the Landlord sells two charms made for him, and one ordinary one
@@ -968,8 +911,8 @@ public class Rogue implements Run {
     public boolean buy(int slot) {
         if (phase != SHOP || slot < 0 || slot >= offers.size()) return false;
         int id = offers.get(slot);
-        if (charms.size() >= SLOTS || coins < PRICE[id]) return false;
-        coins -= PRICE[id];
+        if (charms.size() >= SLOTS || coins < Charm.PRICE[id]) return false;
+        coins -= Charm.PRICE[id];
         charms.add(id);
         offers.remove(slot);
         return true;
@@ -977,7 +920,7 @@ public class Rogue implements Run {
 
     public boolean sell(int slot) {
         if (phase != SHOP || slot < 0 || slot >= charms.size()) return false;
-        coins += PRICE[charms.remove(slot)] / 2;
+        coins += Charm.PRICE[charms.remove(slot)] / 2;
         return true;
     }
 

@@ -160,18 +160,18 @@ public class Balance {
         RANDOM = 2;
     // smart buying order: what a thoughtful player grabs first
     static final int[] WISH = {
-        Rogue.VIOLIN,
-        Rogue.PURIST,
-        Rogue.DOUBLE_DIP,
-        Rogue.MINIMALIST,
-        Rogue.CHEAPSKATE,
-        Rogue.PROCRASTINATOR,
-        Rogue.BASEMENT,
-        Rogue.RED_SCARE,
-        Rogue.NOISE_COMPLAINT,
-        Rogue.RENT_CONTROL,
-        Rogue.MASTER_KEY,
-        Rogue.LOOPHOLE,
+        Charm.VIOLIN,
+        Charm.PURIST,
+        Charm.DOUBLE_DIP,
+        Charm.MINIMALIST,
+        Charm.CHEAPSKATE,
+        Charm.PROCRASTINATOR,
+        Charm.BASEMENT,
+        Charm.RED_SCARE,
+        Charm.NOISE_COMPLAINT,
+        Charm.RENT_CONTROL,
+        Charm.MASTER_KEY,
+        Charm.LOOPHOLE,
     };
 
     static void shop(Rogue r, int policy) {
@@ -184,8 +184,8 @@ public class Balance {
                     bestRank = 99;
                 for (int i = 0; i < r.offers.size(); i++) {
                     int id = r.offers.get(i);
-                    if (Rogue.PRICE[id] > r.coins) continue;
-                    if (id >= Rogue.REGULAR && lordOnly != id) continue;
+                    if (Charm.PRICE[id] > r.coins) continue;
+                    if (id >= Charm.REGULAR && lordOnly != id) continue;
                     int rank =
                         policy == RANDOM ? dice.nextInt(50) : Arrays.binarySearch(new int[0], 0);
                     if (policy == SMART) {
@@ -415,7 +415,7 @@ public class Balance {
                 noise +
                 "  shop " +
                 policy +
-                (startCharm >= 0 ? "  start charm " + Rogue.NAME[startCharm] : "")
+                (startCharm >= 0 ? "  start charm " + Charm.NAME[startCharm] : "")
         );
         System.out.println(
             "reached the Landlord " +

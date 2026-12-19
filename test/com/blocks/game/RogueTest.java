@@ -56,9 +56,9 @@ public class RogueTest {
     public void previewMatchesWhatPlacingScores() {
         for (int n = 1; n <= 4; n++) {
             r = new Rogue(new Rng(1));
-            r.charms.add(Rogue.RED_SCARE);
-            r.charms.add(Rogue.BASEMENT);
-            r.charms.add(Rogue.PURIST);
+            r.charms.add(Charm.RED_SCARE);
+            r.charms.add(Charm.BASEMENT);
+            r.charms.add(Charm.PURIST);
             r.g.combo = 2;
             aim(n);
             int[] p = r.preview();
@@ -140,9 +140,9 @@ public class RogueTest {
     public void anIncredibleHitGivesASwapBack() {
         boss();
         r.swaps = 1;
-        r.charms.add(Rogue.VIOLIN);
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.MINIMALIST);
+        r.charms.add(Charm.VIOLIN);
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.MINIMALIST);
         clear(4, 1);
         assertEquals(2, r.swaps);
     }
@@ -407,10 +407,10 @@ public class RogueTest {
 
     @Test
     public void onlyCharmsThatDidSomethingFire() {
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.DOUBLE_DIP);
-        assertEquals(1 << Rogue.DOUBLE_DIP, r.fired(2, 0, false));
-        assertEquals(1 << Rogue.PURIST, r.fired(4, 0, false));
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.DOUBLE_DIP);
+        assertEquals(1 << Charm.DOUBLE_DIP, r.fired(2, 0, false));
+        assertEquals(1 << Charm.PURIST, r.fired(4, 0, false));
         assertEquals(0, r.fired(1, 0, false));
     }
 
@@ -445,13 +445,13 @@ public class RogueTest {
     public void motherGivesACommonCharm() {
         r.bless(1);
         assertEquals(1, r.charms.size());
-        assertTrue(Rogue.PRICE[r.charms.get(0)] < 8);
+        assertTrue(Charm.PRICE[r.charms.get(0)] < 8);
     }
 
     @Test
     public void riskyGiftIsRareAndMakesEverythingHarder() {
         r.bless(2);
-        assertTrue(Rogue.PRICE[r.charms.get(0)] >= 8);
+        assertTrue(Charm.PRICE[r.charms.get(0)] >= 8);
         assertEquals(188, r.target());
         boss();
         assertEquals(6250, r.hp);
@@ -459,35 +459,35 @@ public class RogueTest {
 
     @Test
     public void purist() {
-        r.charms.add(Rogue.PURIST);
+        r.charms.add(Charm.PURIST);
         clear(4, 1);
         assertEquals(600, r.score);
     }
 
     @Test
     public void doubleDip() {
-        r.charms.add(Rogue.DOUBLE_DIP);
+        r.charms.add(Charm.DOUBLE_DIP);
         clear(2, 1);
         assertEquals(120, r.score);
     }
 
     @Test
     public void basementTriplesBottomRow() {
-        r.charms.add(Rogue.BASEMENT);
+        r.charms.add(Charm.BASEMENT);
         clear(1, 1);
         assertEquals(30, r.score);
     }
 
     @Test
     public void redScareCountsRed() {
-        r.charms.add(Rogue.RED_SCARE);
+        r.charms.add(Charm.RED_SCARE);
         clear(1, Rogue.RED);
         assertEquals(10 * (1 + 9), r.score);
     }
 
     @Test
     public void procrastinatorOnlyAtTheEnd() {
-        r.charms.add(Rogue.PROCRASTINATOR);
+        r.charms.add(Charm.PROCRASTINATOR);
         assertEquals(1, r.mult(1, 1, 0));
         r.piecesLeft = 5;
         assertEquals(11, r.mult(1, 1, 0));
@@ -495,19 +495,19 @@ public class RogueTest {
 
     @Test
     public void violinTriples() {
-        r.charms.add(Rogue.VIOLIN);
+        r.charms.add(Charm.VIOLIN);
         assertEquals(6, r.mult(1, 2, 0));
     }
 
     @Test
     public void minimalistCountsEmptySlots() {
-        r.charms.add(Rogue.MINIMALIST);
+        r.charms.add(Charm.MINIMALIST);
         assertEquals(9, r.mult(1, 1, 0));
     }
 
     @Test
     public void cheapskateIsCapped() {
-        r.charms.add(Rogue.CHEAPSKATE);
+        r.charms.add(Charm.CHEAPSKATE);
         r.coins = 500;
         assertEquals(7, r.mult(1, 1, 0));
     }
@@ -562,7 +562,7 @@ public class RogueTest {
             before = r.coins;
         assertTrue(r.buy(0));
         assertTrue(r.has(id));
-        assertEquals(before - Rogue.PRICE[id], r.coins);
+        assertEquals(before - Charm.PRICE[id], r.coins);
     }
 
     @Test
@@ -584,7 +584,7 @@ public class RogueTest {
 
     @Test
     public void sellingGivesHalfBack() {
-        r.charms.add(Rogue.VIOLIN);
+        r.charms.add(Charm.VIOLIN);
         r.winFloor();
         claim(r);
         int before = r.coins;

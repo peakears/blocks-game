@@ -296,7 +296,7 @@ public class UpgradeTest {
 
     int landlordCharms(Rogue r) {
         int n = 0;
-        for (int id : r.offers) if (Rogue.landlordCharm(id)) n++;
+        for (int id : r.offers) if (Charm.landlord(id)) n++;
         return n;
     }
 
@@ -329,7 +329,7 @@ public class UpgradeTest {
             r = new Rogue(new Rng(seed));
             r.bless(1);
             r.bless(2);
-            for (int id : r.charms) assertFalse(Rogue.landlordCharm(id));
+            for (int id : r.charms) assertFalse(Charm.landlord(id));
         }
     }
 
@@ -344,40 +344,40 @@ public class UpgradeTest {
 
     @Test
     public void rentControlGivesTwoMorePieces() {
-        assertEquals(Rogue.RENT_PIECES + 2, landlord(Rogue.RENT_CONTROL).rentPieces());
-        assertEquals(Rogue.RENT_PIECES, landlord(Rogue.PURIST).rentPieces());
+        assertEquals(Rogue.RENT_PIECES + 2, landlord(Charm.RENT_CONTROL).rentPieces());
+        assertEquals(Rogue.RENT_PIECES, landlord(Charm.PURIST).rentPieces());
     }
 
     @Test
     public void theLoopholeTakesOneJunkRowOff() {
-        assertEquals(Rogue.RENT_ROWS - 1, landlord(Rogue.LOOPHOLE).rentRows());
-        Rogue r = landlord(Rogue.LOOPHOLE);
+        assertEquals(Rogue.RENT_ROWS - 1, landlord(Charm.LOOPHOLE).rentRows());
+        Rogue r = landlord(Charm.LOOPHOLE);
         r.angry = true;
         assertEquals(Rogue.ANGRY_RENT_ROWS - 1, r.rentRows());
     }
 
     @Test
     public void noiseComplaintOnlyHelpsWhileTheClockIsFrozen() {
-        Rogue r = landlord(Rogue.NOISE_COMPLAINT);
+        Rogue r = landlord(Charm.NOISE_COMPLAINT);
         r.stun = 0;
         assertEquals(1000, r.bossGain(1000));
         r.stun = 1;
         assertEquals(1500, r.bossGain(1000));
-        Rogue plain = landlord(Rogue.PURIST);
+        Rogue plain = landlord(Charm.PURIST);
         plain.stun = 3;
         assertEquals(1000, plain.bossGain(1000));
     }
 
     @Test
     public void theMasterKeyAlwaysHidesAPowerup() {
-        Rogue r = landlord(Rogue.MASTER_KEY);
+        Rogue r = landlord(Charm.MASTER_KEY);
         for (int i = 0; i < 100; i++) assertTrue(r.gemRoll());
     }
 
     @Test
     public void landlordCharmsSurviveASave() {
-        Rogue r = landlord(Rogue.MASTER_KEY);
-        r.charms.add(Rogue.RENT_CONTROL);
+        Rogue r = landlord(Charm.MASTER_KEY);
+        r.charms.add(Charm.RENT_CONTROL);
         Rogue back = (Rogue) Save.decode(
             new Save(r, false, false, false).encode(),
             Rogue.class
@@ -387,7 +387,7 @@ public class UpgradeTest {
 
     @Test
     public void everyThirdJunkLineEarnsASweep() {
-        Rogue r = landlord(Rogue.PURIST);
+        Rogue r = landlord(Charm.PURIST);
         r.bag().clear();
         r.junkCleared(1);
         r.junkCleared(1);
@@ -402,7 +402,7 @@ public class UpgradeTest {
 
     @Test
     public void youCanHoldTwoSweepsAndTheMeterWaits() {
-        Rogue r = landlord(Rogue.PURIST);
+        Rogue r = landlord(Charm.PURIST);
         r.bag().clear();
         r.junkCleared(9);
         // 3 lines at a time: one Sweep per call; a big clear pays one and keeps the rest, capped
@@ -420,7 +420,7 @@ public class UpgradeTest {
 
     @Test
     public void theBroomMeterIsSaved() {
-        Rogue r = landlord(Rogue.PURIST);
+        Rogue r = landlord(Charm.PURIST);
         r.junkCleared(2);
         Rogue back = (Rogue) Save.decode(
             new Save(r, false, false, false).encode(),

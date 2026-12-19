@@ -61,7 +61,7 @@ class TowerScreen extends RunScreen<Rogue> {
     long speechMs;
     static final long BONUS_MS = 1300;
     long bonusMs;
-    final long[] flashMs = new long[Rogue.NAME.length];
+    final long[] flashMs = new long[Charm.NAME.length];
     final Random rng = new Random();
     int tip = -1;
     long tipMs;
@@ -278,7 +278,7 @@ class TowerScreen extends RunScreen<Rogue> {
                 // dev shortcut for testing the fight
                 run.floor = Rogue.TARGET.length;
                 run.skipped = true;
-                int[] kit = { Rogue.PURIST, Rogue.DOUBLE_DIP, Rogue.VIOLIN };
+                int[] kit = { Charm.PURIST, Charm.DOUBLE_DIP, Charm.VIOLIN };
                 for (int id : kit) if (!run.has(id) && run.charms.size() < 3) run.charms.add(id);
                 run.startFloor();
                 run.bag().clear();
@@ -590,7 +590,7 @@ class TowerScreen extends RunScreen<Rogue> {
             if (n != lastBeep && n <= 3 && n > 0) fx.sound(Feedback.BEEP);
             lastBeep = n;
         } else lastBeep = 0;
-        if (!paused && run.has(Rogue.VIOLIN)) violinMs += ms;
+        if (!paused && run.has(Charm.VIOLIN)) violinMs += ms;
         int ev = run.g.events;
         run.g.events = 0;
         watchBoss(ms);
@@ -690,7 +690,7 @@ class TowerScreen extends RunScreen<Rogue> {
             // silence while the notice is read
             if (run.mode == Rogue.NOTICE && !paused) sounding = false;
         }
-        if (run.has(Rogue.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
+        if (run.has(Charm.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
         // nothing plays once he's beaten
         fx.music(track, sounding && run.phase != Rogue.WON, speed);
     }
@@ -1585,21 +1585,21 @@ class TowerScreen extends RunScreen<Rogue> {
         for (int i = 0; shopTab == 0 && i < run.offers.size(); i++) {
             int id = run.offers.get(i);
             RectF b = offerCards[i];
-            boolean can = run.coins >= Rogue.PRICE[id] && run.charms.size() < Rogue.SLOTS;
-            p.setColor(can ? (Rogue.landlordCharm(id) ? 0xff3b0d14 : 0xff1e1b4b) : 0xff151c2e);
+            boolean can = run.coins >= Charm.PRICE[id] && run.charms.size() < Rogue.SLOTS;
+            p.setColor(can ? (Charm.landlord(id) ? 0xff3b0d14 : 0xff1e1b4b) : 0xff151c2e);
             c.drawRoundRect(b, 5 * u, 5 * u, p);
             text(
                 c,
-                Rogue.NAME[id],
+                Charm.NAME[id],
                 b.centerX(),
                 b.top + 7.5f * u,
                 5.2f * u,
                 can ? 0xffffffff : 0xff64748b
             );
-            text(c, Rogue.DESC[id], b.centerX(), b.top + 12.2f * u, 3.2f * u, 0xff94a3b8);
+            text(c, Charm.DESC[id], b.centerX(), b.top + 12.2f * u, 3.2f * u, 0xff94a3b8);
             text(
                 c,
-                Rogue.PRICE[id] + " coins" + (Rogue.landlordCharm(id) ? "  \u00b7  LANDLORD" : ""),
+                Charm.PRICE[id] + " coins" + (Charm.landlord(id) ? "  \u00b7  LANDLORD" : ""),
                 b.centerX(),
                 b.top + 16.2f * u,
                 3.2f * u,
@@ -1623,8 +1623,8 @@ class TowerScreen extends RunScreen<Rogue> {
                 text(
                     c,
                     sellArmed == i
-                        ? "Tap again to sell for " + Rogue.PRICE[id] / 2
-                        : Rogue.NAME[id] + "  \u00b7  " + Rogue.DESC[id],
+                        ? "Tap again to sell for " + Charm.PRICE[id] / 2
+                        : Charm.NAME[id] + "  \u00b7  " + Charm.DESC[id],
                     b.centerX(),
                     b.centerY() + 1.2f * u,
                     3.05f * u,
@@ -1834,7 +1834,7 @@ class TowerScreen extends RunScreen<Rogue> {
             c.drawRoundRect(r, 3 * u, 3 * u, p);
             text(
                 c,
-                Rogue.ICON[run.charms.get(i)],
+                Charm.ICON[run.charms.get(i)],
                 b.centerX(),
                 b.centerY() + 2.1f * u + pop * .4f,
                 6 * u + pop,
@@ -1848,8 +1848,8 @@ class TowerScreen extends RunScreen<Rogue> {
         p.setColor(0xf01e1b4b);
         r.set(4 * u, y, w - 4 * u, y + 17 * u);
         c.drawRoundRect(r, 4 * u, 4 * u, p);
-        text(c, Rogue.NAME[id], w / 2, y + 7.5f * u, 4.4f * u, 0xffffffff);
-        text(c, Rogue.DESC[id], w / 2, y + 13.5f * u, 3.2f * u, 0xffc7d2fe);
+        text(c, Charm.NAME[id], w / 2, y + 7.5f * u, 4.4f * u, 0xffffffff);
+        text(c, Charm.DESC[id], w / 2, y + 13.5f * u, 3.2f * u, 0xffc7d2fe);
     }
 
     void drawGift(Canvas c) {
@@ -1859,10 +1859,10 @@ class TowerScreen extends RunScreen<Rogue> {
         boolean coins = run.charms.isEmpty();
         text(c, "SHE GAVE YOU", w / 2, y - 78 * u, 5 * u, 0xff94a3b8);
         int id = coins ? 0 : run.charms.get(0);
-        text(c, coins ? "\uD83E\uDE99" : Rogue.ICON[id], w / 2, y - 45 * u, 26 * u, 0xffffffff);
+        text(c, coins ? "\uD83E\uDE99" : Charm.ICON[id], w / 2, y - 45 * u, 26 * u, 0xffffffff);
         text(
             c,
-            coins ? Mother.COINS + " coins" : Rogue.NAME[id],
+            coins ? Mother.COINS + " coins" : Charm.NAME[id],
             w / 2,
             y - 25 * u,
             8 * u,
@@ -1870,7 +1870,7 @@ class TowerScreen extends RunScreen<Rogue> {
         );
         text(
             c,
-            coins ? "Spend them in the shop after floor 1" : Rogue.DESC[id],
+            coins ? "Spend them in the shop after floor 1" : Charm.DESC[id],
             w / 2,
             y - 15 * u,
             3.5f * u,
@@ -1953,7 +1953,7 @@ class TowerScreen extends RunScreen<Rogue> {
             int n = run.charms.size();
             for (int i = 0; i < n; i++) text(
                 c,
-                Rogue.ICON[run.charms.get(i)],
+                Charm.ICON[run.charms.get(i)],
                 w / 2 + (i - (n - 1) / 2f) * 12 * u,
                 y + 9 * u,
                 8 * u,

@@ -100,8 +100,8 @@ public class SaveTest {
     /** A run in the middle of the Landlord fight, with something in every part of the save. */
     Rogue midFight() {
         Rogue r = new Rogue(new Rng(11));
-        r.charms.add(Rogue.PURIST);
-        r.charms.add(Rogue.DOUBLE_DIP);
+        r.charms.add(Charm.PURIST);
+        r.charms.add(Charm.DOUBLE_DIP);
         r.floor = Rogue.TARGET.length;
         r.startFloor();
         r.raiseFloor(true);
@@ -157,7 +157,7 @@ public class SaveTest {
     public void aCharmWeRemovedIsDropped() {
         String json = new Save(midFight(), false, false, false).encode();
         Rogue back = (Rogue) Save.decode(json.replace("double_dip", "retired"), Rogue.class).run;
-        assertEquals(Arrays.asList(Rogue.PURIST), back.charms);
+        assertEquals(Arrays.asList(Charm.PURIST), back.charms);
     }
 
     @Test
