@@ -299,7 +299,7 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "angry bag bestLines bestMove broom buying charms coins counted cushion evictions floor frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase pickChosen pickOffers piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score shopUpgrade skipped strikes stun swaps took totalLines undoUsed"
+            "angry armour bag bestLines bestMove broom buying castSeed charms coins counted cushion evictions floor folkTick frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase pickChosen pickOffers piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score shopUpgrade skipped strikes stun swaps took totalLines undoUsed"
         );
         fields(
             Lab.class,
