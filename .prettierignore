@@ -4,3 +4,4 @@ CHANGELOG.md
 .release-please-manifest.json
 release-please-config.json
 test/fixtures/
+tools/sim/android/

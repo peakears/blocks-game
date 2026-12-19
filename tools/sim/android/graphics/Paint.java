@@ -1,0 +1,1 @@
+package android.graphics; public class Paint{ public static final int ANTI_ALIAS_FLAG=1; public enum Align{CENTER,LEFT,RIGHT} Align al=Align.CENTER; int c; float s; public Paint(int f){} public void setColor(int v){c=v;} public void setTextSize(float v){s=v;} public void setTextAlign(Align a){al=a;} public void setFakeBoldText(boolean b){}}
