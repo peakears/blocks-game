@@ -168,8 +168,13 @@ class TowerScreen extends RunScreen<Rogue> {
         f = f * 31 + run.floor;
         f = f * 31 + run.coins;
         f = f * 31 + run.swaps * 5 + run.bag().size() + run.g.type * 41;
-        f = f * 31 + run.mode * 7 + run.strikes;
-        f = f * 31 + (run.cushion ? 1 : 0) + run.hearts * 13 + run.roomKind * 3 + run.note.length();
+        f = f * 31 + run.lord.mode * 7 + run.lord.strikes;
+        f =
+            f * 31 +
+            (run.lord.cushion ? 1 : 0) +
+            run.hearts * 13 +
+            run.roomKind * 3 +
+            run.note.length();
         for (int k : run.took) f = f * 31 + k;
         f = f * 31 + run.score;
         return f * 31 + run.piecesLeft * 31 + run.g.pieces * 7 + run.charms.size();
@@ -321,8 +326,8 @@ class TowerScreen extends RunScreen<Rogue> {
         if (intro) {
             if (phaseMs > 700 && hit(mainBtn, x, y)) {
                 intro = false;
-                bonusMs = run.cushion ? BONUS_MS : 0;
-                if (run.cushion) fx.vibrate(40);
+                bonusMs = run.lord.cushion ? BONUS_MS : 0;
+                if (run.lord.cushion) fx.vibrate(40);
             }
             return;
         }
@@ -352,7 +357,7 @@ class TowerScreen extends RunScreen<Rogue> {
             return;
         }
         Game g = run.g;
-        if (run.boss() && run.mode == Rogue.NOTICE) return;
+        if (run.boss() && run.lord.mode == Landlord.NOTICE) return;
         if (swapBtn.contains(downX, downY)) {
             if (swapBtn.contains(x, y) && playing() && run.swap()) fx.sound(Feedback.ROTATE);
             return;
@@ -519,7 +524,7 @@ class TowerScreen extends RunScreen<Rogue> {
             g.pieces != gesturePiece ||
             swapBtn.contains(downX, downY) ||
             slotAt(downX, downY) >= 0 ||
-            (run.boss() && run.mode == Rogue.NOTICE) ||
+            (run.boss() && run.lord.mode == Landlord.NOTICE) ||
             (!run.live() && placeBtn.contains(downX, downY)) ||
             (!run.boss() && undoBtn.contains(downX, downY))
         ) return;
@@ -570,7 +575,7 @@ class TowerScreen extends RunScreen<Rogue> {
             if ((run.news & Rogue.SURVIVED) != 0) announce("YOU SURVIVED", 0xff4ade80);
             else if ((run.news & Rogue.STRIKE) != 0) {
                 announce(
-                    run.strikes >= run.maxStrikes() ? "" : "STRIKE " + run.strikes,
+                    run.lord.strikes >= run.maxStrikes() ? "" : "STRIKE " + run.lord.strikes,
                     0xfff87171
                 );
                 shake = 1;
@@ -585,8 +590,8 @@ class TowerScreen extends RunScreen<Rogue> {
             } else announce("RENT BLOCKED", 0xfffacc15);
             run.news = 0;
         }
-        if (playing() && run.boss() && run.mode == Rogue.NOTICE) {
-            int n = (int) ((run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS);
+        if (playing() && run.boss() && run.lord.mode == Landlord.NOTICE) {
+            int n = (int) ((run.lord.noticeMs + Landlord.COUNT_MS - 1) / Landlord.COUNT_MS);
             if (n != lastBeep && n <= 3 && n > 0) fx.sound(Feedback.BEEP);
             lastBeep = n;
         } else lastBeep = 0;
@@ -688,7 +693,7 @@ class TowerScreen extends RunScreen<Rogue> {
             speed = 1 + .3f * (1 - run.hp / (float) run.maxHp());
             if (run.live()) speed = 1.6f;
             // silence while the notice is read
-            if (run.mode == Rogue.NOTICE && !paused) sounding = false;
+            if (run.lord.mode == Landlord.NOTICE && !paused) sounding = false;
         }
         if (run.has(Charm.VIOLIN)) speed = Math.min(2f, speed + violinMs / 600000f);
         // nothing plays once he's beaten
@@ -855,7 +860,7 @@ class TowerScreen extends RunScreen<Rogue> {
             text(c, "\"Sorry to bother you. Is he in?\"", w / 2, y - 35 * u, 4.8f * u, 0xffe2e8f0);
             text(c, "Clear 2 lines before rent is due", w / 2, y - 19 * u, 4 * u, 0xff94a3b8);
             text(c, "or you get junk rows and a strike.", w / 2, y - 13 * u, 4 * u, 0xff94a3b8);
-            if (run.cushion) text(
+            if (run.lord.cushion) text(
                 c,
                 "\u2665 Your spare heart gives you a 4th strike.",
                 w / 2,
@@ -865,7 +870,7 @@ class TowerScreen extends RunScreen<Rogue> {
             );
             text(
                 c,
-                (run.cushion ? "Four" : "Three") + " strikes and time unfreezes.",
+                (run.lord.cushion ? "Four" : "Three") + " strikes and time unfreezes.",
                 w / 2,
                 y - 7 * u,
                 4 * u,
@@ -877,18 +882,22 @@ class TowerScreen extends RunScreen<Rogue> {
         if (run.phase == Rogue.RETRY && !paused) drawRetry(c);
         if (run.phase == Rogue.WON || run.phase == Rogue.LOST) drawEnd(c);
         if (
-            run.boss() && run.mode == Rogue.NOTICE && run.phase == Rogue.PLAY && !paused && !intro
+            run.boss() &&
+            run.lord.mode == Landlord.NOTICE &&
+            run.phase == Rogue.PLAY &&
+            !paused &&
+            !intro
         ) {
             r.set(0, by + cell * 5, w, by + cell * 14);
             p.setColor(0xe6450a0a);
             c.drawRect(r, p);
             text(c, "EVICTION", w / 2, by + cell * 7.3f, 13 * u, 0xfff87171);
             text(c, "NOTICE", w / 2, by + cell * 9.3f, 13 * u, 0xfff87171);
-            long n = (run.noticeMs + Rogue.COUNT_MS - 1) / Rogue.COUNT_MS;
+            long n = (run.lord.noticeMs + Landlord.COUNT_MS - 1) / Landlord.COUNT_MS;
             if (n <= 3) text(c, String.valueOf(n), w / 2, by + cell * 12, 16 * u, 0xffffffff);
             text(
                 c,
-                "survive " + (run.frenzyMs + 999) / 1000 + " seconds",
+                "survive " + (run.lord.frenzyMs + 999) / 1000 + " seconds",
                 w / 2,
                 by + cell * 13.4f,
                 4.4f * u,
@@ -955,7 +964,7 @@ class TowerScreen extends RunScreen<Rogue> {
     void drawBossHeader(Canvas c, float w, float t) {
         text(
             c,
-            run.angry ? "THE LANDLORD (ANGRY)" : "THE LANDLORD",
+            run.lord.angry ? "THE LANDLORD (ANGRY)" : "THE LANDLORD",
             w * .44f,
             t + 8 * u,
             5 * u,
@@ -974,29 +983,29 @@ class TowerScreen extends RunScreen<Rogue> {
             c.drawRect(r, p);
         }
         text(c, run.hp + " HP", w * .41f, t + 20 * u, 3.6f * u, 0xffffffff);
-        if (run.mode != Rogue.TURNS) {
+        if (run.lord.mode != Landlord.TURNS) {
             bar(
                 c,
                 6 * u,
                 t + 25 * u,
                 w * .76f,
                 3 * u,
-                run.frenzyMs / (float) Rogue.FRENZY_MS,
+                run.lord.frenzyMs / (float) Landlord.FRENZY_MS,
                 0xffef4444
             );
             text(
                 c,
-                "SURVIVE  " + (run.frenzyMs + 999) / 1000 + "s",
+                "SURVIVE  " + (run.lord.frenzyMs + 999) / 1000 + "s",
                 w * .41f,
                 t + 34 * u,
                 4.2f * u,
                 0xfff87171
             );
-        } else if (run.stun > 0) {
+        } else if (run.lord.stun > 0) {
             text(c, "He's catching his breath", w * .41f, t + 28 * u, 3.8f * u, 0xff4ade80);
             text(
                 c,
-                run.stun + (run.stun == 1 ? " free piece" : " free pieces"),
+                run.lord.stun + (run.lord.stun == 1 ? " free piece" : " free pieces"),
                 w * .41f,
                 t + 34 * u,
                 3.5f * u,
@@ -1006,16 +1015,16 @@ class TowerScreen extends RunScreen<Rogue> {
             text(
                 c,
                 "Rent in " +
-                    run.rentIn +
-                    (run.rentIn == 1 ? " piece: +" : " pieces: +") +
+                    run.lord.rentIn +
+                    (run.lord.rentIn == 1 ? " piece: +" : " pieces: +") +
                     run.rentRows() +
                     " junk rows",
                 w * .41f,
                 t + 28 * u,
                 3.6f * u,
-                run.rentIn == 1 ? 0xfff87171 : 0xfffacc15
+                run.lord.rentIn == 1 ? 0xfff87171 : 0xfffacc15
             );
-            int left = Rogue.RENT_LINES - run.rentPaid;
+            int left = Landlord.RENT_LINES - run.lord.rentPaid;
             text(
                 c,
                 "Clear " + left + (left == 1 ? " line" : " lines") + " to block",
@@ -1028,10 +1037,10 @@ class TowerScreen extends RunScreen<Rogue> {
         // strikes, on the right of the charm row; a spare heart adds a fourth
         int slots = run.maxStrikes();
         for (int i = 0; i < slots; i++) {
-            boolean bonus = i == Rogue.STRIKES;
+            boolean bonus = i == Landlord.STRIKES;
             float x = w - (25.5f - i * 6.5f) * u,
                 size = 5.4f * u;
-            int color = i < run.strikes ? 0xffef4444 : bonus ? 0xfff43f5e : 0xff3f2a33;
+            int color = i < run.lord.strikes ? 0xffef4444 : bonus ? 0xfff43f5e : 0xff3f2a33;
             if (bonus && bonusMs > 0) {
                 // the heart's strike drops in: grows past full size, settles, with a ring
                 float k = 1 - bonusMs / (float) BONUS_MS,
@@ -1041,7 +1050,7 @@ class TowerScreen extends RunScreen<Rogue> {
                 p.setColor((a << 24) | 0xf43f5e);
                 c.drawCircle(x, t + 43.2f * u, 3 * u + 9 * u * k, p);
             }
-            text(c, bonus && i >= run.strikes ? "\u2665" : "✕", x, t + 45 * u, size, color);
+            text(c, bonus && i >= run.lord.strikes ? "\u2665" : "✕", x, t + 45 * u, size, color);
         }
     }
 
@@ -1255,9 +1264,11 @@ class TowerScreen extends RunScreen<Rogue> {
     /** Charms, bag, and the Place and Undo buttons. */
     void drawControls(Canvas c, float w) {
         if (run.phase == Rogue.PLAY || run.phase == Rogue.SHOP) drawCharms(c);
-        if (run.phase == Rogue.PLAY && !(run.boss() && run.mode == Rogue.NOTICE)) drawTools(c);
+        if (run.phase == Rogue.PLAY && !(run.boss() && run.lord.mode == Landlord.NOTICE)) drawTools(
+            c
+        );
         if (run.phase != Rogue.PLAY) return;
-        if (run.boss() && run.mode == Rogue.NOTICE) return;
+        if (run.boss() && run.lord.mode == Landlord.NOTICE) return;
         if (run.live()) text(
             c,
             "tap: rotate   drag: move   flick down: drop",
@@ -1935,10 +1946,10 @@ class TowerScreen extends RunScreen<Rogue> {
             0xfffacc15
         );
         String lines = String.valueOf(run.totalLines);
-        if (run.evictions > 0) lines +=
+        if (run.lord.evictions > 0) lines +=
             "   \u00b7   survived " +
-            run.evictions +
-            (run.evictions == 1 ? " eviction" : " evictions");
+            run.lord.evictions +
+            (run.lord.evictions == 1 ? " eviction" : " evictions");
         y = stat(c, y, "LINES CLEARED", lines, 0xff4ade80);
         text(c, "CHARMS", w / 2, y, 3.2f * u, 0xff64748b);
         if (run.charms.isEmpty()) text(

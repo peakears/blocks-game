@@ -104,11 +104,11 @@ public class SaveTest {
         r.charms.add(Charm.DOUBLE_DIP);
         r.floor = Rogue.TARGET.length;
         r.startFloor();
-        r.raiseFloor(true);
+        r.lord.raiseFloor(true);
         r.hp = 3240;
         r.coins = 14;
-        r.strikes = 1;
-        r.rentIn = 4;
+        r.lord.strikes = 1;
+        r.lord.rentIn = 4;
         r.swaps = 2;
         r.bag().add(Rogue.BOMB);
         r.totalLines = 31;
@@ -126,7 +126,7 @@ public class SaveTest {
             new Save(back, false, false, false).encode()
         );
         assertEquals(3240, back.hp);
-        assertEquals(1, back.strikes);
+        assertEquals(1, back.lord.strikes);
         assertEquals(Arrays.asList(Rogue.BOMB), back.bag());
         assertArrayEquals(r.g.power, back.g.power);
     }
@@ -182,8 +182,8 @@ public class SaveTest {
         a.stock();
         b.stock();
         assertEquals(a.offers, b.offers);
-        a.raiseFloor(true);
-        b.raiseFloor(true);
+        a.lord.raiseFloor(true);
+        b.lord.raiseFloor(true);
         assertArrayEquals(a.g.board, b.g.board);
         assertArrayEquals(a.g.power, b.g.power);
     }
@@ -299,7 +299,11 @@ public class SaveTest {
     public void newFieldsHaveToBeThoughtAbout() {
         fields(
             Rogue.class,
-            "angry armour bag bestLines bestMove broom buying castSeed charms coins counted cushion evictions floor folkTick frenzyMs g hearts hp interest junkMs lastFired lastMult lastPoints lostWhy mode news note noticeMs offers payout phase pickChosen pickOffers piecesLeft rentIn rentPaid reroll rng roomKind rooms scale score shopUpgrade skipped strikes stun swaps took totalLines undoUsed"
+            "armour bag bestLines bestMove broom buying castSeed charms coins counted floor folkTick g hearts hp interest lastFired lastMult lastPoints lord lostWhy news note offers payout phase pickChosen pickOffers piecesLeft reroll rng roomKind rooms scale score shopUpgrade skipped swaps took totalLines undoUsed"
+        );
+        fields(
+            Landlord.class,
+            "angry cushion evictions frenzyMs junkMs mode noticeMs r rentIn rentPaid strikes stun"
         );
         fields(
             Lab.class,

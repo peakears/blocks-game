@@ -100,7 +100,7 @@ public class UpgradeTest {
         r.g.upgrades[0][3] = Game.UP_FREEZE;
         r.drop();
         // two pieces' worth of rent clock were held, and the one just placed used one up
-        assertEquals(Rogue.UP_FREE - 1, r.stun);
+        assertEquals(Rogue.UP_FREE - 1, r.lord.stun);
     }
 
     @Test
@@ -344,28 +344,28 @@ public class UpgradeTest {
 
     @Test
     public void rentControlGivesTwoMorePieces() {
-        assertEquals(Rogue.RENT_PIECES + 2, landlord(Charm.RENT_CONTROL).rentPieces());
-        assertEquals(Rogue.RENT_PIECES, landlord(Charm.PURIST).rentPieces());
+        assertEquals(Landlord.RENT_PIECES + 2, landlord(Charm.RENT_CONTROL).lord.rentPieces());
+        assertEquals(Landlord.RENT_PIECES, landlord(Charm.PURIST).lord.rentPieces());
     }
 
     @Test
     public void theLoopholeTakesOneJunkRowOff() {
-        assertEquals(Rogue.RENT_ROWS - 1, landlord(Charm.LOOPHOLE).rentRows());
+        assertEquals(Landlord.RENT_ROWS - 1, landlord(Charm.LOOPHOLE).rentRows());
         Rogue r = landlord(Charm.LOOPHOLE);
-        r.angry = true;
-        assertEquals(Rogue.ANGRY_RENT_ROWS - 1, r.rentRows());
+        r.lord.angry = true;
+        assertEquals(Landlord.ANGRY_RENT_ROWS - 1, r.rentRows());
     }
 
     @Test
     public void noiseComplaintOnlyHelpsWhileTheClockIsFrozen() {
         Rogue r = landlord(Charm.NOISE_COMPLAINT);
-        r.stun = 0;
-        assertEquals(1000, r.bossGain(1000));
-        r.stun = 1;
-        assertEquals(1500, r.bossGain(1000));
+        r.lord.stun = 0;
+        assertEquals(1000, r.lord.gain(1000));
+        r.lord.stun = 1;
+        assertEquals(1500, r.lord.gain(1000));
         Rogue plain = landlord(Charm.PURIST);
-        plain.stun = 3;
-        assertEquals(1000, plain.bossGain(1000));
+        plain.lord.stun = 3;
+        assertEquals(1000, plain.lord.gain(1000));
     }
 
     @Test

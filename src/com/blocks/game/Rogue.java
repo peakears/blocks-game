@@ -17,24 +17,6 @@ public class Rogue implements Run {
     static final int[] TARGET = { 150, 420, 1050 };
     static final int[] PIECES = { 30, 28, 26 };
     static final int BOSS_HP = 5000;
-    // The Landlord is turn-based: clear RENT_LINES before the rent is due or take junk and a strike.
-    static final int RENT_LINES = 2,
-        RENT_PIECES = 6,
-        ANGRY_RENT_PIECES = 5,
-        RENT_ROWS = 2,
-        ANGRY_RENT_ROWS = 3,
-        STRIKES = 3,
-        STUN_PIECES = 5;
-    // Three strikes and time unfreezes.
-    // a beat to read the notice, then 3, 2, 1
-    static final long COUNT_MS = 700,
-        NOTICE_MS = 400 + 3 * COUNT_MS,
-        FRENZY_MS = 15000,
-        FRENZY_JUNK_MS = 6000;
-    static final int FRENZY_LEVEL = 6;
-    public static final int TURNS = 0,
-        NOTICE = 1,
-        FRENZY = 2;
     public static final int PAID = 1,
         STRIKE = 2,
         SURVIVED = 4,
@@ -53,12 +35,12 @@ public class Rogue implements Run {
     public final ArrayList<Integer> offers = new ArrayList<Integer>();
     public int phase, floor, coins, score, piecesLeft, hp, reroll, payout, interest;
     public int lastPoints, lastMult, lastFired, bestMove, bestLines;
-    public int mode, strikes, rentIn, rentPaid, stun;
-    public long noticeMs, frenzyMs, junkMs;
+    /** The Landlord's half of the fight. */
+    public final Landlord lord = new Landlord(this);
     /** What the boss just did, for the screen to announce and clear. */
     public int news;
     /** For the recap at the end of the run. */
-    public int totalLines, evictions;
+    public int totalLines;
     /** Set when the dev shortcut was used, so the run doesn't count as a best. */
     public boolean skipped;
     static final int MAX_SWAPS = 3,
@@ -105,7 +87,7 @@ public class Rogue implements Run {
     }
 
     private boolean canAct() {
-        return phase == PLAY && !g.over && !(boss() && mode == NOTICE);
+        return phase == PLAY && !g.over && !(boss() && lord.mode == Landlord.NOTICE);
     }
 
     /** Trades the current piece for the next one. */
@@ -151,7 +133,7 @@ public class Rogue implements Run {
         return true;
     }
 
-    public boolean angry, undoUsed;
+    public boolean undoUsed;
 
     // Piece upgrades: a square on one of your shapes that does something when it's cleared.
     // The ids are Game.UP_* minus one.
@@ -183,8 +165,6 @@ public class Rogue implements Run {
     public int shopUpgrade = -1;
     public boolean buying;
     public static final int UP_PRICE = 8;
-    /** Arriving at the Landlord with 2 or more hearts gives a fourth strike. */
-    public boolean cushion;
 
     // The tower: each level between the first and the Landlord offers two rooms.
     public static final int FIGHT = 0,
@@ -203,7 +183,7 @@ public class Rogue implements Run {
     /** What a rest or mystery room just did, shown until the player moves on. */
     public String note = "";
     public String lostWhy = "";
-    private final Rng rng;
+    final Rng rng;
 
     public Rogue(Rng rng) {
         this.rng = rng;
@@ -319,7 +299,6 @@ public class Rogue implements Run {
     };
     static final String[] POWER_ID = { "reroll", "bomb", "long_boy" };
     static final String[] PHASE_ID = { "play", "shop", "won", "lost", "map", "retry", "pick" };
-    static final String[] MODE_ID = { "turns", "notice", "frenzy" };
 
     void write(Map<String, Object> m) {
         m.put("phase", PHASE_ID[phase]);
@@ -362,16 +341,7 @@ public class Rogue implements Run {
         m.put("rng", rng.state());
         Map<String, Object> b = new LinkedHashMap<String, Object>();
         b.put("hp", hp);
-        b.put("angry", angry);
-        b.put("phase", MODE_ID[mode]);
-        b.put("strikes", strikes);
-        b.put("cushion", cushion);
-        b.put("rentIn", rentIn);
-        b.put("rentPaid", rentPaid);
-        b.put("stun", stun);
-        b.put("noticeMs", noticeMs);
-        b.put("frenzyMs", frenzyMs);
-        b.put("junkMs", junkMs);
+        lord.write(b);
         m.put("boss", b);
         Map<String, Object> s = new LinkedHashMap<String, Object>();
         s.put("reroll", reroll);
@@ -382,7 +352,7 @@ public class Rogue implements Run {
         t.put("bestMove", bestMove);
         t.put("bestLines", bestLines);
         t.put("totalLines", totalLines);
-        t.put("evictions", evictions);
+        t.put("evictions", lord.evictions);
         t.put("skipped", skipped);
         t.put("lastPoints", lastPoints);
         t.put("lastMult", lastMult);
@@ -441,16 +411,7 @@ public class Rogue implements Run {
         r.scale = Save.Read.dec(m, "difficulty", 1);
         Map<String, Object> b = section(m, "boss");
         r.hp = Save.Read.num(b, "hp", r.maxHp());
-        r.angry = Save.Read.bool(b, "angry", false);
-        r.mode = Save.Read.name(MODE_ID, b, "phase", TURNS);
-        r.strikes = Save.Read.num(b, "strikes", 0);
-        r.cushion = Save.Read.bool(b, "cushion", false);
-        r.rentIn = Save.Read.num(b, "rentIn", r.rentPieces());
-        r.rentPaid = Save.Read.num(b, "rentPaid", 0);
-        r.stun = Save.Read.num(b, "stun", 0);
-        r.noticeMs = Save.Read.big(b, "noticeMs", 0);
-        r.frenzyMs = Save.Read.big(b, "frenzyMs", 0);
-        r.junkMs = Save.Read.big(b, "junkMs", FRENZY_JUNK_MS);
+        r.lord.read(b);
         Map<String, Object> s = section(m, "shop");
         r.reroll = Save.Read.num(s, "reroll", START_REROLL);
         r.payout = Save.Read.num(s, "payout", 0);
@@ -459,7 +420,7 @@ public class Rogue implements Run {
         r.bestMove = Save.Read.num(t, "bestMove", 0);
         r.bestLines = Save.Read.num(t, "bestLines", 0);
         r.totalLines = Save.Read.num(t, "totalLines", 0);
-        r.evictions = Save.Read.num(t, "evictions", 0);
+        r.lord.evictions = Save.Read.num(t, "evictions", 0);
         r.skipped = Save.Read.bool(t, "skipped", false);
         r.lastPoints = Save.Read.num(t, "lastPoints", 0);
         r.lastMult = Save.Read.num(t, "lastMult", 0);
@@ -603,12 +564,8 @@ public class Rogue implements Run {
         score = lastPoints = lastMult = 0;
         piecesLeft = boss() ? 0 : PIECES[floor];
         hp = maxHp();
-        angry = false;
-        mode = TURNS;
-        strikes = stun = rentPaid = news = 0;
-        cushion = boss() && hearts >= 2;
-        noticeMs = frenzyMs = junkMs = 0;
-        rentIn = rentPieces();
+        news = 0;
+        lord.reset(boss(), hearts);
         g.minLevel = 0;
         g.look = boss() ? 0 : 2;
         int f = folk();
@@ -662,26 +619,31 @@ public class Rogue implements Run {
         }
     }
 
-    int rentPieces() {
-        return (angry ? ANGRY_RENT_PIECES : RENT_PIECES) + (has(Charm.RENT_CONTROL) ? 2 : 0);
-    }
-
-    public int rentRows() {
-        return (angry ? ANGRY_RENT_ROWS : RENT_ROWS) - (has(Charm.LOOPHOLE) ? 1 : 0);
-    }
-
-    /** Noise Complaint: hits land harder while the rent clock is stopped. */
-    int bossGain(int gained) {
-        return has(Charm.NOISE_COMPLAINT) && stun > 0 ? (gained * 3) / 2 : gained;
-    }
-
     boolean gemRoll() {
         return has(Charm.MASTER_KEY) || rng.nextFloat() < GEM_CHANCE;
     }
 
-    /** True while pieces fall by themselves. */
+    // The Landlord's half of the fight is in Landlord; these are what the screens ask most.
     public boolean live() {
-        return boss() && mode == FRENZY;
+        return boss() && lord.live();
+    }
+
+    public int rentRows() {
+        return lord.rentRows();
+    }
+
+    public int maxStrikes() {
+        return lord.maxStrikes();
+    }
+
+    /** Gives the player a countdown before real time starts again, e.g. after a pause. */
+    public void brace() {
+        if (boss()) lord.brace();
+    }
+
+    /** The clock. It only matters during an eviction; everything else waits for you. */
+    public void tick(long ms) {
+        if (phase == PLAY && boss()) lord.tick(ms);
     }
 
     public boolean has(int charm) {
@@ -772,11 +734,11 @@ public class Rogue implements Run {
             if (!boss()) lastPoints = folkPoints(n, lastPoints);
             lastMult = mult(n, g.combo, red) + UP_MULT * g.multCleared;
             coins += UP_COINS * g.goldCleared;
-            if (boss()) stun += UP_FREE * g.freezeCleared;
+            if (boss()) lord.stun += UP_FREE * g.freezeCleared;
             else piecesLeft += UP_FREE * g.freezeCleared;
             lastFired = fired(n, red, bottom);
             int gained = lastPoints * lastMult;
-            if (boss()) gained = bossGain(gained);
+            if (boss()) gained = lord.gain(gained);
             if (gained > bestMove) {
                 bestMove = gained;
                 bestLines = n;
@@ -788,16 +750,15 @@ public class Rogue implements Run {
             );
             if (boss()) {
                 hp = Math.max(0, hp - gained);
-                if (hp <= maxHp() / 2 && !angry) {
-                    angry = true;
-                    rentIn = Math.min(rentIn, ANGRY_RENT_PIECES);
-                }
+                if (hp <= maxHp() / 2) lord.enrage();
             }
         }
         if (boss()) {
             if (hp == 0) phase = WON;
             else if (g.over) lose("You topped out");
-            else if (mode == TURNS) bossTurn((g.events & Game.CLEAR) != 0 ? g.clearedCount : 0);
+            else if (lord.mode == Landlord.TURNS) lord.turn(
+                (g.events & Game.CLEAR) != 0 ? g.clearedCount : 0
+            );
             return;
         }
         folkTurn();
@@ -943,78 +904,6 @@ public class Rogue implements Run {
         phase = MAP;
     }
 
-    /** The Landlord's side of a placed piece. */
-    void bossTurn(int lines) {
-        if (stun > 0) {
-            stun--;
-            return;
-        }
-        rentPaid += lines;
-        if (rentPaid >= RENT_LINES) {
-            news |= PAID;
-            rentPaid = 0;
-            rentIn = rentPieces();
-            return;
-        }
-        if (--rentIn > 0) return;
-        for (int i = 0; i < rentRows() && phase == PLAY; i++) raiseFloor(i == 0 && gemRoll());
-        rentPaid = 0;
-        rentIn = rentPieces();
-        if (phase != PLAY) return;
-        news |= STRIKE;
-        if (++strikes >= maxStrikes()) {
-            mode = NOTICE;
-            noticeMs = NOTICE_MS;
-            frenzyMs = FRENZY_MS;
-            junkMs = FRENZY_JUNK_MS;
-        }
-    }
-
-    /** Strikes before time unfreezes: a spare heart buys a fourth. */
-    public int maxStrikes() {
-        return STRIKES + (cushion ? 1 : 0);
-    }
-
-    /** Gives the player a countdown before real time starts again, e.g. after a pause. */
-    public void brace() {
-        if (!boss() || mode == TURNS) return;
-        mode = NOTICE;
-        noticeMs = NOTICE_MS;
-    }
-
-    /** The clock. It only matters during an eviction; everything else waits for you. */
-    public void tick(long ms) {
-        if (phase != PLAY || !boss() || mode == TURNS) return;
-        if (mode == NOTICE) {
-            noticeMs -= ms;
-            if (noticeMs <= 0) {
-                mode = FRENZY;
-                g.minLevel = FRENZY_LEVEL;
-                counted = g.pieces;
-            }
-            return;
-        }
-        g.tick(ms);
-        afterLockKeepingEvents();
-        if (phase != PLAY) return;
-        frenzyMs -= ms;
-        if (frenzyMs <= 0) {
-            mode = TURNS;
-            news |= SURVIVED;
-            evictions++;
-            strikes = rentPaid = 0;
-            stun = STUN_PIECES;
-            rentIn = rentPieces();
-            g.minLevel = 0;
-            return;
-        }
-        junkMs -= ms;
-        if (junkMs <= 0) {
-            junkMs = FRENZY_JUNK_MS;
-            raiseFloor(true);
-        }
-    }
-
     void afterLockKeepingEvents() {
         if ((g.events & Game.LOCK) != 0 && counted != g.pieces) {
             counted = g.pieces;
@@ -1022,7 +911,7 @@ public class Rogue implements Run {
         }
     }
 
-    private int counted = -1;
+    int counted = -1;
 
     /**
      * Drops the piece and deals with the result in one step. Doing these separately leaves a
@@ -1038,40 +927,5 @@ public class Rogue implements Run {
     /** Call on a run that was just loaded: a dead board can't still be in play. */
     public void settle() {
         if (phase == PLAY && g.over) lose("You topped out");
-    }
-
-    void raiseFloor() {
-        raiseFloor(false);
-    }
-
-    void raiseFloor(boolean gem) {
-        for (int v : g.board[0])
-            if (v != 0) {
-                g.over = true;
-                lose("The Landlord raised the roof into you");
-                return;
-            }
-        for (int y = 0; y < Game.H - 1; y++) {
-            g.board[y] = g.board[y + 1];
-            g.power[y] = g.power[y + 1];
-            g.sock[y] = g.sock[y + 1];
-        }
-        g.power[Game.H - 1] = new int[Game.W];
-        g.sock[Game.H - 1] = new int[Game.W];
-        int[] row = new int[Game.W];
-        Arrays.fill(row, GARBAGE);
-        int hole = rng.nextInt(Game.W);
-        row[hole] = 0;
-        if (gem) g.power[Game.H - 1][(hole + 1 + rng.nextInt(Game.W - 1)) % Game.W] =
-            1 + rng.nextInt(POWER_NAME.length);
-        g.board[Game.H - 1] = row;
-        while (!g.fits(g.rot, g.px, g.py)) {
-            if (g.py == 0) {
-                g.over = true;
-                lose("The Landlord raised the roof into you");
-                return;
-            }
-            g.py--;
-        }
     }
 }

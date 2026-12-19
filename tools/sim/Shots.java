@@ -227,11 +227,11 @@ public class Shots {
         frames(60);
         fixedBoard(w.run.g);
         w.run.hp = 3300;
-        w.run.strikes = 2;
+        w.run.lord.strikes = 2;
         frames(10);
         snap("tower-boss-play");
-        w.run.mode = Rogue.NOTICE;
-        w.run.noticeMs = 1500;
+        w.run.lord.mode = Landlord.NOTICE;
+        w.run.lord.noticeMs = 1500;
         frames(30);
         snap("tower-boss-notice");
         w.run.hp = 0;

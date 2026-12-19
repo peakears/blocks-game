@@ -98,7 +98,7 @@ public class Balance {
         Game g = r.g;
         List<double[]> cur = options(g, g.type);
         double[] best = pick(cur, noise);
-        if (r.swaps > 0 && !(r.boss() && r.mode != Rogue.TURNS)) {
+        if (r.swaps > 0 && !(r.boss() && r.lord.mode != Landlord.TURNS)) {
             List<double[]> alt = options(g, g.next);
             double[] other = pick(alt, noise);
             if (best == null || (other != null && other[2] > best[2] + 1.5)) {
@@ -267,11 +267,11 @@ public class Balance {
             int ph = r.phase;
             if (ph == Rogue.PLAY) {
                 if (r.boss()) {
-                    if (r.mode == Rogue.NOTICE) {
+                    if (r.lord.mode == Landlord.NOTICE) {
                         r.tick(100);
                         continue;
                     }
-                    if (r.mode != Rogue.TURNS) {
+                    if (r.lord.mode != Landlord.TURNS) {
                         // pieces fall by themselves: a player needs about this long per piece
                         for (int t = 0; t < 8 && r.phase == Rogue.PLAY; t++) r.tick(100);
                         if (r.phase != Rogue.PLAY) continue;
@@ -309,7 +309,7 @@ public class Balance {
         if (r.boss()) {
             st.reachedBoss++;
             st.bossHpLeft += r.phase == Rogue.WON ? 0 : r.hp;
-            st.bossEvictions += r.evictions;
+            st.bossEvictions += r.lord.evictions;
         }
         if (r.phase == Rogue.WON) st.wonRuns++;
         st.diedOn[Math.min(4, r.floor)] += r.phase == Rogue.LOST ? 1 : 0;
